@@ -31,10 +31,8 @@ interface Editing {
   old: CalEvent | null
   occ: DateStr
 }
-/** 前回使った予定の色。端末ごとに覚える */
-const COLOR_KEY = 'shift-calendar-color'
 const blank = (date: DateStr, colors: ColorPreset[]): Editing => {
-  const ev = newEvent(date, firstColor(colors, localStorage.getItem(COLOR_KEY)))
+  const ev = newEvent(date, firstColor(colors))
   return { ev, first: ev, old: null, occ: '' }
 }
 
@@ -148,7 +146,6 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
     const ev = { ...edit.ev, title: edit.ev.title.trim() }
     if (edit.old) store.apply(editEvent(edit.old, ev, edit.occ, scope, crypto.randomUUID()))
     else store.save('events', { ...ev, id: crypto.randomUUID() })
-    if (ev.colorId) localStorage.setItem(COLOR_KEY, ev.colorId)
     done(ev.startDate)
   }
   const remove = (scope: Scope) => {
@@ -246,7 +243,6 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
         />
       )}
       {open === 'menu' && <MenuSheet data={data} store={store} synced={snap.synced} onWipe={() => {
-            localStorage.removeItem(COLOR_KEY)
             setUndo([])
             store.wipe()
           }} onLeave={() => {

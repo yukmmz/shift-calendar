@@ -31,9 +31,8 @@ export function eventColor(e: Colored, presets: ColorPreset[]): { color: string;
   return { color: p?.color ?? e.color, name: p?.name ?? '' }
 }
 
-/** 新しい予定の色。前回使った色が消えていれば、一番上の色 */
-export function firstColor(presets: ColorPreset[], lastId: string | null): Colored {
-  const list = colorList(presets)
-  const p = list.find((x) => x.id === lastId) ?? list[0]
+/** 新しい予定の色。一覧の一番上 */
+export function firstColor(presets: ColorPreset[]): Colored {
+  const p = colorList(presets).at(0)
   return p ? { colorId: p.id, color: p.color } : { color: COLORS[0] }
 }

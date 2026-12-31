@@ -216,13 +216,13 @@ test('予定の開始日を動かすと、日数を保って終了日も動く',
 
 test('予定の色: 変えると前の予定も変わり、消してもそのまま残る', () => {
   const list = initialColorPresets()
-  const e = firstColor(list, 'initial-3')
-  assert.equal(e.colorId, 'initial-3')
+  const e = { colorId: 'initial-3', color: list[3].color }
   const edited = list.map((p) => (p.id === 'initial-3' ? { ...p, color: '#8e24aa', name: '仕事' } : p))
   assert.deepEqual(eventColor(e, edited), { color: '#8e24aa', name: '仕事' })
   const removed = edited.map((p) => (p.id === 'initial-3' ? { ...p, deletedAt: 1 } : p))
   assert.deepEqual(eventColor(e, removed), { color: '#8e24aa', name: '仕事' })
-  assert.equal(firstColor(removed, 'initial-3').colorId, 'initial-0')
+  assert.equal(firstColor(list).colorId, 'initial-0')
+  assert.equal(firstColor(list.map((p) => (p.id === 'initial-0' ? { ...p, order: 9 } : p))).colorId, 'initial-1')
   assert.deepEqual(eventColor({ color: '#616161' }, list), { color: '#616161', name: '' })
   assert.equal(nextColor(list), '#8e24aa')
 })
@@ -232,7 +232,7 @@ test('祝日の色は予定の色の一覧に混ざらない', () => {
   assert.equal(holidayColor(list), '#123456')
   assert.equal(holidayColor(initialColorPresets()), '#0b8043')
   assert.equal(colorList(list).length, 5)
-  assert.equal(firstColor(list, 'holiday').colorId, 'initial-0')
+  assert.equal(firstColor(list).colorId, 'initial-0')
 })
 
 test('全データの削除: 最初のボタンと色だけになる', () => {

@@ -5,6 +5,7 @@ export interface Release {
 }
 /** 使う人に見せる更新履歴。新しい順で、先頭は package.json の version と同じにする */
 export const CHANGELOG: Release[] = [
+  { version: '0.4.1', date: '2026-12-31', items: ['新しい予定の色が、いつも一覧の一番上の色から始まるようになりました'] },
   {
     version: '0.4.0',
     date: '2026-12-31',
