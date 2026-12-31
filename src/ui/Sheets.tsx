@@ -22,10 +22,11 @@ interface DayProps {
   /** ダブルタップの2回目か。詳細が開くと日付の位置が動き、2回目がこの上に落ちることがある */
   isDouble: () => boolean
   onEdit: (o: Occurrence) => void
+  onDelete: (o: Occurrence) => void
   onClose: () => void
 }
 /** その日の詳細。カレンダーの下に出し、開いたまま別の日を押せるようにする */
-export function DayInfo({ data, date, onMove, onTab, isDouble, onEdit, onClose }: DayProps) {
+export function DayInfo({ data, date, onMove, onTab, isDouble, onEdit, onDelete, onClose }: DayProps) {
   const rec = data.days.find((d) => d.id === date)
   const shift = data.shiftPresets.find((p) => p.id === rec?.shiftIds[0])
   const time = shift?.start && shift.end ? `${shift.start}〜${shift.end < shift.start ? '翌' : ''}${shift.end}` : ''
@@ -54,7 +55,7 @@ export function DayInfo({ data, date, onMove, onTab, isDouble, onEdit, onClose }
         </button>
         <button onClick={onClose}>閉じる</button>
       </div>
-      <div className="body" key={date}>
+      <div className="body" key={date} onPointerDown={(e) => closeSwipes(e.currentTarget, e.target as Node)}>
         <div className="sum">
           <div className="tags">
             <button aria-label={`シフト ${shift ? `${shift.name} ${time}` : 'なし'}`} onClick={() => onTab('shift')}>
@@ -80,18 +81,30 @@ export function DayInfo({ data, date, onMove, onTab, isDouble, onEdit, onClose }
         </div>
         <hr />
         {occurrences(data.events, date, date).map((o) => (
-          <button className="row" key={`${o.event.id}/${o.start}`} onClick={() => onEdit(o)}>
-            <i style={{ background: eventColor(o.event, data.colorPresets).color }} />
-            <span>
-              {o.event.title || NO_TITLE}
-              <small>
-                {[eventColor(o.event, data.colorPresets).name, spanText(o.start, o.end), o.event.repeat && repeatText(o.event.repeat, o.event.startDate)]
-                  .filter(Boolean)
-                  .join('・')}
-              </small>
-              {o.event.memo && <small className="pre">{o.event.memo}</small>}
-            </span>
-          </button>
+          <div className="swipe" key={`${o.event.id}/${o.start}`}>
+            <button className="row" onClick={() => onEdit(o)}>
+              <i style={{ background: eventColor(o.event, data.colorPresets).color }} />
+              <span>
+                {o.event.title || NO_TITLE}
+                <small>
+                  {[eventColor(o.event, data.colorPresets).name, spanText(o.start, o.end), o.event.repeat && repeatText(o.event.repeat, o.event.startDate)]
+                    .filter(Boolean)
+                    .join('・')}
+                </small>
+                {o.event.memo && <small className="pre">{o.event.memo}</small>}
+              </span>
+            </button>
+            <button
+              className="del"
+              aria-label={`${o.event.title || NO_TITLE}を削除`}
+              onClick={(e) => {
+                closeSwipes(e.currentTarget.closest('.body')!)
+                onDelete(o)
+              }}
+            >
+              削除
+            </button>
+          </div>
         ))}
         <div className="go">
           <button className="m" onClick={() => onTab('event')}>
@@ -100,6 +113,27 @@ export function DayInfo({ data, date, onMove, onTab, isDouble, onEdit, onClose }
         </div>
       </div>
     </section>
+  )
+}
+
+/** 横にずらして出した「削除」をしまう。except を含む行はそのままにする */
+const closeSwipes = (body: Element, except?: Node) =>
+  body.querySelectorAll('.swipe').forEach((s) => !(except && s.contains(except)) && s.scrollTo({ left: 0, behavior: 'smooth' }))
+
+export function ConfirmDelete({ onDelete, onClose }: { onDelete: () => void; onClose: () => void }) {
+  useEscape(onClose)
+  return (
+    <div className="veil center" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dlg" role="alertdialog" aria-modal="true" aria-label="予定の削除">
+        <p>この予定を削除してもよろしいですか？</p>
+        <div className="go">
+          <button onClick={onClose}>キャンセル</button>
+          <button className="bad" onClick={onDelete}>
+            予定を削除
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
 

@@ -11,7 +11,7 @@ import { Calendar } from './Calendar.tsx'
 import { EventForm } from './EventForm.tsx'
 import { MonthPicker } from './MonthPicker.tsx'
 import { AssignPanel, ShiftPanel } from './Panels.tsx'
-import { ColorSheet, DayInfo, MenuSheet, PresetSheet, ScopeSheet } from './Sheets.tsx'
+import { ColorSheet, ConfirmDelete, DayInfo, MenuSheet, PresetSheet, ScopeSheet } from './Sheets.tsx'
 
 type Tab = 'shift' | 'assign' | 'event'
 type Open = '' | 'month' | 'day' | 'menu' | 'shiftPresets' | 'assignPresets' | 'color' | 'colorPresets' | 'askSave' | 'askDelete'
@@ -59,6 +59,8 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
   const [undo, setUndo] = useState<{ date: DateStr; shiftIds: string[] }[]>([])
   const [edit, setEdit] = useState<Editing>(() => draft ?? blank(today, data.colorPresets))
   const [error, setError] = useState('')
+  /** 詳細で横にずらして削除しようとしている予定 */
+  const [del, setDel] = useState<Occurrence | null>(null)
 
   // 日付が変わった後にアプリへ戻ったとき、「今日」の印を直す
   useEffect(() => {
@@ -152,6 +154,10 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
     store.apply(removeEvent(edit.old!, edit.occ, scope))
     done(edit.occ)
   }
+  const removeSwiped = (scope: Scope) => {
+    store.apply(removeEvent(del!.event, del!.start, scope))
+    setDel(null)
+  }
   const trySave = () => {
     const p = problem(edit.ev)
     setError(p)
@@ -176,12 +182,6 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
           <svg className="td" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 5 3.5 9.5 8 14 M4 9.5h10.5a5 5 0 0 1 0 10H10" />
           </svg>
-        </button>
-        <button className="ar" aria-label="前の月" onClick={() => month(-1)}>
-          ‹
-        </button>
-        <button className="ar" aria-label="次の月" onClick={() => month(1)}>
-          ›
         </button>
       </header>
       <Calendar data={data} ym={ym} sel={sel} today={today} marked={tab !== '' || open === 'day'} onPick={pick} onMonth={month} />
@@ -208,7 +208,8 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
           onTab={openTab}
           isDouble={() => quick() && tap.current.moved}
           onEdit={editOcc}
-          onClose={() => setOpen('')}
+          onDelete={setDel}
+          onClose={() => !del && setOpen('')}
         />
       )}
       <nav>
@@ -273,6 +274,12 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
         />
       )}
       {open === 'askDelete' && <ScopeSheet verb="削除" oneOk onPick={remove} onClose={() => setOpen('')} />}
+      {del &&
+        (del.event.repeat ? (
+          <ScopeSheet verb="削除" oneOk onPick={removeSwiped} onClose={() => setDel(null)} />
+        ) : (
+          <ConfirmDelete onDelete={() => removeSwiped('all')} onClose={() => setDel(null)} />
+        ))}
     </>
   )
 }
