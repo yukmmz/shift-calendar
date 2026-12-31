@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#131314);--ink:light-dark(#1f1f1f,#e3e3e3);--sub:light-dark(#5f6368,#b0b4ba);--line:light-dark(#e3e5e8,#333537);--panel:light-dark(#fff,#1e1f20);--tone:light-dark(#f0f4f9,#2a2c2f);--ac:light-dark(#0b57d0,#a8c7fa);--on:light-dark(#fff,#062e6f);--acbg:light-dark(#d3e3fd,#28405f);--red:light-dark(#c5221f,#f2a49d);--out:light-dark(#e9eaed,#0a0a0b)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131314);--ink:light-dark(#1f1f1f,#e3e3e3);--sub:light-dark(#5f6368,#b0b4ba);--line:light-dark(#e3e5e8,#333537);--panel:light-dark(#fff,#1e1f20);--tone:light-dark(#f0f4f9,#2a2c2f);--ac:light-dark(#0b57d0,#a8c7fa);--on:light-dark(#fff,#062e6f);--acbg:light-dark(#d3e3fd,#28405f);--red:light-dark(#c5221f,#f2a49d);--blue:light-dark(#1967d2,#8ab4f8);--out:light-dark(#e9eaed,#0a0a0b)}
 *{box-sizing:border-box;min-width:0}
 html,body,#root{height:100%}
 body{margin:0;background:var(--out);color:var(--ink);font:16px/1.5 Roboto,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
@@ -8,6 +8,7 @@ button:disabled{opacity:.35}
 :focus-visible{outline:3px solid var(--ac);outline-offset:-2px}
 #app{position:relative;max-width:440px;height:100dvh;margin:auto;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
 .hol{color:var(--red)}
+.sat{color:var(--blue)}
 .pre{white-space:pre-wrap}
 
 .bar{display:flex;align-items:center;gap:8px;background:var(--acbg);padding:4px 16px;font-size:14px;flex:none;overflow-wrap:anywhere}
@@ -23,18 +24,18 @@ button:disabled{opacity:.35}
 .guide ol{margin:6px 0;padding-left:22px}
 
 header{display:flex;align-items:center;padding:4px 6px 0;flex:none}
-header h1{font-size:22px;line-height:1.1;margin:0 0 0 4px;flex:1;font-weight:400;white-space:nowrap}
+header h1{font-size:clamp(18px,5.7vw,22px);line-height:1.1;margin:0 0 0 4px;flex:1;font-weight:400;white-space:nowrap}
 header button{min-width:44px;height:44px;font-size:20px;color:var(--sub);display:grid;place-items:center;flex:none}
+header h1 button{font:inherit;color:inherit;display:block;white-space:nowrap}
+header h1 small{font-size:14px;color:var(--sub);margin-left:4px}
 header .ar{font-size:26px}
-.td{width:22px;height:22px;border:2px solid currentColor;border-top-width:5px;border-radius:4px;font-size:11px;line-height:14px;font-weight:700;text-align:center}
+.td{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* 通信できていれば一瞬で消えるので、遅れて出す */
 .sync{font-size:11px;line-height:1.3;color:var(--red);animation:late 2s step-end}
 @keyframes late{from{visibility:hidden}to{visibility:visible}}
 
 .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:13px;line-height:22px;color:var(--sub);flex:none}
 .cal{flex:1 1 0;min-height:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:pan-y}
-.cal.show-near{flex:none;height:276px}
-.cal.show-week{flex:none;height:116px}
 .week{flex:1 1 0;min-height:0;position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
 .day{position:relative;border-top:1px solid var(--line);border-right:1px solid var(--line);overflow:hidden;padding:2px 1px 0;display:flex;flex-direction:column;text-align:left}
 .day:nth-child(7){border-right:0}
@@ -48,41 +49,50 @@ header .ar{font-size:26px}
 .bars{position:absolute;inset:25px 0 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:16px;row-gap:2px;align-content:start;pointer-events:none;overflow:hidden}
 .ev{margin:0 2px 0 1px;font-size:11px;line-height:16px;border-radius:4px;padding:0 3px;white-space:nowrap;overflow:hidden;font-weight:500}
 
+/* 日付の詳細。日によって高さが変わるとカレンダーが動いて押しにくいので、高さは固定 */
+.info{background:var(--panel);box-shadow:0 -1px 6px #0003;flex:none;height:44%;display:flex;flex-direction:column;z-index:1;touch-action:manipulation}
+.info .pt{padding:0 16px;flex:none}
+.info .body{flex:1;overflow-y:auto;padding:0 16px 12px;overscroll-behavior:contain}
 .panel{background:var(--panel);box-shadow:0 -1px 6px #0003;flex:none;max-height:64%;overflow-y:auto;padding:4px 16px 12px;overscroll-behavior:contain;z-index:1}
-.panel.grow{flex:1 1 0;max-height:none}
 .pt{display:flex;align-items:center;gap:14px}
 .pt b{flex:1;font-size:18px;font-weight:500}
 .pt .mid{text-align:center}
 .pt small{display:block;font-size:13px;font-weight:400}
 .pt button{min-width:44px;height:44px;color:var(--ac);font-size:15px;font-weight:500;flex:none}
-.seg{display:flex;background:var(--tone);border-radius:25px;padding:3px;margin:0 0 12px}
-.seg button{flex:1;min-height:44px;font-size:13px;border-radius:22px}
-.seg [aria-pressed=true]{background:var(--acbg);font-weight:500}
 .ps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .ps button{height:50px;border-radius:8px;font-size:15px;font-weight:600;line-height:1.15;padding:2px;overflow:hidden}
 .ps .tool{background:var(--tone);font-size:13px;font-weight:500}
 .chips{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;align-items:center;color:var(--sub);font-size:14px;margin:8px 0}
-.row .chips{margin:0}
-.chips button,.chips i{font-style:normal;border-radius:7px;padding:0 11px;min-height:36px;display:inline-flex;align-items:center;font-size:15px;font-weight:600}
-.chips button{min-height:44px}
+.chips button{border-radius:7px;padding:0 11px;min-height:44px;display:inline-flex;align-items:center;font-size:15px;font-weight:600}
 textarea,input:not([type=color],[type=checkbox]),select{width:100%;font-size:16px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 4px;min-height:46px;-webkit-appearance:none;appearance:none}
 textarea{display:block;resize:none}
 .panel .title{font-size:22px;border-bottom-color:var(--sub);margin-bottom:6px}
 .panel .memo{background:var(--tone);border:0;border-radius:12px;padding:12px}
 .f{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:center;font-size:14px;color:var(--sub)}
 .f input,.f select,.f textarea{color:var(--ink)}
-.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
 .num{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .panel .num input{width:72px;text-align:center}
 .wds{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .wds button{height:44px;border-radius:22px;background:var(--tone);color:var(--ink)}
 .wds [aria-pressed=true]{background:var(--ac);color:var(--on)}
-.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
-.cols button{height:44px;display:grid;place-items:center}
-.cols i{width:25px;height:25px;border-radius:50%}
-.cols [aria-pressed=true] i{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink)}
-.chk{display:flex;align-items:center;min-height:44px;font-size:14px;color:var(--sub)}
-.chk input{width:24px;height:24px;accent-color:var(--ac);margin-left:auto}
+.sw{width:22px;height:22px;border-radius:50%;flex:none}
+/* 予定の入力。カレンダーと下のボタンを覆う */
+.panel.page{position:absolute;inset:0;max-height:none;box-shadow:none;padding:calc(8px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom))}
+.top{display:flex;justify-content:space-between;padding:0 16px 8px}
+.top button{min-width:48px;height:48px;border-radius:24px;background:var(--tone);font-size:18px}
+.top .m{background:var(--ac);color:var(--on);padding:0 22px;font-size:16px;font-weight:500}
+.page .err{padding:0 16px}
+.page .title{font-size:24px;border:0;margin:0;padding:12px 16px 12px 60px}
+.sec{display:grid;grid-template-columns:24px minmax(0,1fr);gap:16px;width:100%;padding:8px 16px 8px 20px;border-top:1px solid var(--line);text-align:left}
+.sec>svg{width:24px;height:46px;padding:11px 0;fill:none;stroke:var(--sub);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.sec>.sw{align-self:center}
+.sec>div>select,.sec textarea{border:0;padding-left:0}
+.line{position:relative;display:flex;align-items:center;gap:12px;min-height:46px;overflow-wrap:anywhere}
+.line>span:first-child{flex:1}
+.line small{font-size:13px;color:var(--sub);flex:none}
+.date input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.date:focus-within{outline:3px solid var(--ac);border-radius:6px}
+.page .go{padding:0 16px}
 .go{display:flex;gap:8px;margin-top:10px}
 .go button{flex:1;min-height:46px;border-radius:23px;background:var(--tone);font-size:15px;font-weight:500}
 .go .m{background:var(--ac);color:var(--on)}
@@ -93,15 +103,34 @@ nav button{height:46px;font-size:15px;font-weight:500;border-radius:23px}
 nav [aria-pressed=true]{background:var(--acbg)}
 
 .veil{position:absolute;inset:0;background:#0007;display:flex;align-items:flex-end;z-index:2}
+.veil.center{align-items:center;justify-content:center}
+.dlg{background:var(--panel);width:min(300px,88%);border-radius:20px;padding:8px 16px 16px}
+.dlg .pt button{font-size:26px}
+/* 1行44px。上下2行ずつ見せるので高さは5行分 */
+.wheels{position:relative;display:grid;grid-template-columns:1fr 1fr}
+.wheels::before{content:"";position:absolute;inset:88px 0;border-radius:22px;background:var(--tone)}
+.wheel{position:relative;height:220px;padding:88px 0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;text-align:center;cursor:pointer;-webkit-mask:linear-gradient(#0002,#000 40% 60%,#0002);mask:linear-gradient(#0002,#000 40% 60%,#0002)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:44px;line-height:44px;font-size:18px;color:var(--sub);scroll-snap-align:center}
+.wheel .on{color:var(--ink);font-size:21px}
 .sheet{background:var(--panel);width:100%;max-height:86%;overflow-y:auto;border-radius:28px 28px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 .sheet h2{font-size:14px;margin:14px 0 4px;color:var(--sub);font-weight:600}
 .row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--tone);border-radius:12px;padding:9px 14px;margin-bottom:6px;min-height:48px;overflow-wrap:anywhere}
 .row>i{width:6px;align-self:stretch;border-radius:3px;flex:none}
 .row>span{flex:1}
+.row .ck{flex:none;color:var(--ac);font-weight:700}
 .row small{display:block;color:var(--sub);font-size:13px}
 .row .pre{display:block}
 .row .link{min-height:44px;color:var(--ac);font-weight:500;flex:none}
-.big{font-size:17px;font-weight:600;border-radius:7px;padding:4px 14px}
+.sum{background:var(--tone);border-radius:12px;padding:4px 14px;margin-top:4px}
+.sum button{min-height:44px;text-align:left;overflow-wrap:anywhere}
+.sum .pre{display:block;width:100%;padding:6px 0 8px}
+.tags{display:flex;gap:8px;align-items:flex-start}
+.tags button{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:44px;padding:4px 0;font-size:13px;color:var(--sub)}
+.tags button:first-child{flex:none;max-width:50%}
+.tags i{font-style:normal;border-radius:7px;padding:4px 12px;min-height:36px;display:inline-flex;align-items:center;font-size:16px;font-weight:600}
+.tags .none{border:1px dashed var(--sub);font-size:14px;font-weight:400}
+.sum+hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .pr{background:var(--tone);border-radius:12px;padding:8px;margin-bottom:8px}
 .pr>div{display:flex;gap:6px;align-items:center}
 .pr>div+div{margin-top:6px}

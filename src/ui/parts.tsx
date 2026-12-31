@@ -44,12 +44,16 @@ export function useDraft(value: string, commit: (v: string) => void) {
   }
 }
 
-export function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+export function useEscape(onClose: () => void) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   }, [onClose])
+}
+
+export function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  useEscape(onClose)
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true">

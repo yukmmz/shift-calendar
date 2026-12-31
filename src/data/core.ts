@@ -1,9 +1,10 @@
+import type { Backup } from '../logic/backup.ts'
 import type { Change } from '../logic/repeat.ts'
 import { emptyDay } from '../logic/shift.ts'
 import type { AllData, Base, DateStr, DayRecord } from '../logic/types.ts'
 
 export type Kind = keyof AllData
-export const KINDS: Kind[] = ['shiftPresets', 'assignPresets', 'days', 'events']
+export const KINDS: Kind[] = ['shiftPresets', 'assignPresets', 'colorPresets', 'days', 'events']
 export type Op = { kind: Kind; item: Base; drop?: boolean }
 
 export interface Snapshot {
@@ -22,6 +23,8 @@ export function applyLocal(data: AllData, ops: Op[]) {
   }
 }
 
+const added = (b: Backup): Op[] => KINDS.flatMap((kind) => b.data[kind].map((item) => ({ kind, item })))
+
 /** 画面から使う操作。write が実際の保存先（Firestore か、開発用のメモリ） */
 export const makeActions = (data: AllData, write: (ops: Op[]) => void) => {
   const put = (kind: Kind, items: Base[]) => write(items.map((item) => ({ kind, item })))
@@ -38,8 +41,21 @@ export const makeActions = (data: AllData, write: (ops: Op[]) => void) => {
     restore: (kind: Kind, item: Base) => put(kind, [{ ...item, deletedAt: null }]),
     /** 予定の変更・削除の結果（repeat.ts）をまとめて反映する */
     apply: (c: Change) => put('events', [...c.save, ...c.trash.map((x) => ({ ...x, deletedAt: Date.now() }))]),
-    /** 読み込んだファイルを取り込む。同じ id は上書きし、ファイルに無いものは残す */
-    importAll: (d: AllData) => write(KINDS.flatMap((kind) => d[kind].map((item) => ({ kind, item })))),
+    /** バックアップを今のデータに足す。同じ id は上書きし、ファイルに無いものは残す */
+    merge: (b: Backup) => write(added(b)),
+    /** バックアップの時の状態に戻す。ファイルに無いものはゴミ箱へ。日の記録はゴミ箱に出せないので消す */
+    replace: (b: Backup) => {
+      const now = Date.now()
+      const extra = KINDS.flatMap((kind) => {
+        // v0.1.0 のファイルには予定の色が無い。今の色まで消すと選べる色が無くなるので残す
+        if (kind === 'colorPresets' && !b.data.colorPresets.length) return []
+        const ids = new Set(b.data[kind].map((x) => x.id))
+        return (data[kind] as Base[])
+          .filter((x) => !ids.has(x.id) && x.deletedAt === null && !b.broken.includes(`${kind}/${x.id}`))
+          .map((x): Op => (kind === 'days' ? { kind, item: x, drop: true } : { kind, item: { ...x, deletedAt: now } }))
+      })
+      write([...added(b), ...extra])
+    },
   }
 }
 export type Store = ReturnType<typeof makeActions> & { close: () => void }

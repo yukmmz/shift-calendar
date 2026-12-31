@@ -28,6 +28,9 @@ export interface AssignPreset extends Base {
   order: number
 }
 
+/** 予定の色。name は「仕事」などの項目名で、空でもよい */
+export type ColorPreset = AssignPreset
+
 /** 割り当ては文字と色を写して持つ。ボタンを後で変えても過去の記録は変わらない */
 export interface Assign {
   name: string
@@ -61,11 +64,10 @@ export interface CalEvent extends Base {
   title: string
   startDate: DateStr
   endDate: DateStr
-  allDay: boolean
-  startTime: TimeStr
-  endTime: TimeStr
+  /** 選んだ ColorPreset。v0.1.0 で入れた予定には無い */
+  colorId?: string
+  /** 選んだときの色の写し。colorId の色が見つからないときに使う */
   color: string
-  location: string
   memo: string
   repeat: Repeat | null
   /** 「この日だけ」の削除・変更で除いた回の開始日 */
@@ -75,6 +77,7 @@ export interface CalEvent extends Base {
 export interface AllData {
   shiftPresets: ShiftPreset[]
   assignPresets: AssignPreset[]
+  colorPresets: ColorPreset[]
   days: DayRecord[]
   events: CalEvent[]
 }

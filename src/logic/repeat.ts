@@ -50,7 +50,7 @@ export interface Occurrence {
   end: DateStr
 }
 
-/** from〜to に少しでもかかる回。並びは 複数日 → 終日 → 開始時刻 */
+/** from〜to に少しでもかかる回。並びは 複数日 → 1日だけ */
 export function occurrences(events: CalEvent[], from: DateStr, to: DateStr): Occurrence[] {
   const out: Occurrence[] = []
   for (const event of events) {
@@ -61,11 +61,9 @@ export function occurrences(events: CalEvent[], from: DateStr, to: DateStr): Occ
     }
   }
   const long = (o: Occurrence) => (o.start < o.end ? 0 : 1)
-  const time = (o: Occurrence) => (o.event.allDay ? '' : o.event.startTime)
   return out.sort(
     (a, b) =>
       long(a) - long(b) ||
-      time(a).localeCompare(time(b)) ||
       a.start.localeCompare(b.start) ||
       a.event.title.localeCompare(b.event.title),
   )

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { addDays, monthGrid, parts, weekday } from '../logic/date.ts'
+import { eventColor } from '../logic/color.ts'
+import { addDays, monthGrid, parts } from '../logic/date.ts'
 import { dateText, NO_TITLE, WEEK } from '../logic/event.ts'
 import { holiday, holidays } from '../logic/holiday.ts'
 import { layoutWeek } from '../logic/layout.ts'
@@ -8,25 +9,25 @@ import { occurrences } from '../logic/repeat.ts'
 import type { AllData, DateStr } from '../logic/types.ts'
 import { paint } from './parts.tsx'
 
-/** 入力中のカレンダーの見せ方 */
-export type Mode = 'all' | 'near' | 'week'
 const HOLIDAY_COLOR = '#0b8043'
 /** 日付の行と、予定1段の高さ（px）。style.css の .bars・.ev と合わせる */
 const HEAD = 25
 const ROW = 18
+
+/** 日曜は赤、土曜は青。祝日は土曜でも赤 */
+const dayColor = (weekday: number) => (weekday === 0 ? 'hol' : weekday === 6 ? 'sat' : '')
 
 interface Props {
   data: AllData
   ym: string
   sel: DateStr
   today: DateStr
-  mode: Mode
   marked: boolean
   onPick: (d: DateStr) => void
   onMonth: (n: number) => void
 }
 
-export function Calendar({ data, ym, sel, today, mode, marked, onPick, onMonth }: Props) {
+export function Calendar({ data, ym, sel, today, marked, onPick, onMonth }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const [height, setHeight] = useState(0)
@@ -39,12 +40,7 @@ export function Calendar({ data, ym, sel, today, mode, marked, onPick, onMonth }
     return () => ro.disconnect()
   }, [])
 
-  const weeks = useMemo(() => {
-    const sunday = addDays(sel, -weekday(sel))
-    if (mode === 'week') return [sunday]
-    if (mode === 'near') return [addDays(sunday, -7), sunday, addDays(sunday, 7)]
-    return monthGrid(ym).filter((_, i) => i % 7 === 0)
-  }, [mode, sel, ym])
+  const weeks = useMemo(() => monthGrid(ym).filter((_, i) => i % 7 === 0), [ym])
 
   const from = weeks[0]
   const to = addDays(weeks[weeks.length - 1], 6)
@@ -52,7 +48,7 @@ export function Calendar({ data, ym, sel, today, mode, marked, onPick, onMonth }
     const ev = occurrences(data.events, from, to).map((o) => ({
       key: `${o.event.id}/${o.start}`,
       title: o.event.title || NO_TITLE,
-      color: o.event.color,
+      color: eventColor(o.event, data.colorPresets).color,
       start: o.start,
       end: o.end,
     }))
@@ -64,7 +60,7 @@ export function Calendar({ data, ym, sel, today, mode, marked, onPick, onMonth }
       end: h.date,
     }))
     return [...ev.filter((b) => b.start < b.end), ...hol, ...ev.filter((b) => b.start === b.end)]
-  }, [data.events, from, to])
+  }, [data.events, data.colorPresets, from, to])
 
   const days = useMemo(() => new Map(data.days.map((d) => [d.id, d])), [data.days])
   const shifts = useMemo(() => new Map(data.shiftPresets.map((p) => [p.id, p])), [data.shiftPresets])
@@ -74,13 +70,13 @@ export function Calendar({ data, ym, sel, today, mode, marked, onPick, onMonth }
   return (
     <>
       <div className="wd" aria-hidden="true">
-        {[...WEEK].map((w) => (
-          <span key={w}>{w}</span>
+        {[...WEEK].map((w, i) => (
+          <span key={w} className={dayColor(i)}>{w}</span>
         ))}
       </div>
       <div
         ref={box}
-        className={`cal show-${mode}`}
+        className="cal"
         onTouchStart={(e) => {
           touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
         }}
@@ -105,7 +101,7 @@ export function Calendar({ data, ym, sel, today, mode, marked, onPick, onMonth }
                 return (
                   <button key={d} data-date={d} className={cls.filter(Boolean).join(' ')} aria-label={label} onClick={() => onPick(d)}>
                     <span className="h">
-                      <span className={holiday(d) ? 'd hol' : 'd'}>{parts(d).d}</span>
+                      <span className={`d ${holiday(d) ? 'hol' : dayColor(i)}`}>{parts(d).d}</span>
                       {shift && (
                         <span className="s" style={paint(shift.color)}>
                           {shift.name}

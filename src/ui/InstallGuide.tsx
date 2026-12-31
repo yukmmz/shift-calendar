@@ -1,9 +1,11 @@
 export const installed = () =>
   matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
+export const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+
 /** ホーム画面への追加の案内。端末に合わせて出し分ける */
 export function InstallGuide() {
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  const ios = isIos()
   const android = /Android/.test(navigator.userAgent)
   return (
     <section className="guide">

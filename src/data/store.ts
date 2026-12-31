@@ -1,4 +1,5 @@
 import { collection, doc, onSnapshot, writeBatch } from 'firebase/firestore'
+import { initialColorPresets } from '../logic/color.ts'
 import { initialShiftPresets } from '../logic/shift.ts'
 import { expired } from '../logic/trash.ts'
 import type { AllData, Base } from '../logic/types.ts'
@@ -10,7 +11,7 @@ import { db } from './firebase.ts'
 const CHUNK = 400
 
 export function openStore(uid: string, onChange: (s: Snapshot) => void, onError: (e: Error) => void): Store {
-  const data: AllData = { shiftPresets: [], assignPresets: [], days: [], events: [] }
+  const data: AllData = { shiftPresets: [], assignPresets: [], colorPresets: [], days: [], events: [] }
   const pending = new Set<Kind>()
   const loaded = new Set<Kind>()
   const synced = new Set<Kind>()
@@ -46,13 +47,17 @@ export function openStore(uid: string, onChange: (s: Snapshot) => void, onError:
     if (started || synced.size < KINDS.length) return
     started = true
     if (!data.shiftPresets.length) write(initialShiftPresets().map((item) => ({ kind: 'shiftPresets', item })))
-    // 過去の日に使われているシフトは、消すとその日の表示も消えるので残す
-    const inUse = new Set(data.days.flatMap((d) => d.shiftIds))
+    if (!data.colorPresets.length) write(initialColorPresets().map((item) => ({ kind: 'colorPresets', item })))
+    // 使われているシフトと色は、消すとその日や予定の表示も変わるので残す
+    const inUse: Partial<Record<Kind, Set<string | undefined>>> = {
+      shiftPresets: new Set(data.days.flatMap((d) => d.shiftIds)),
+      colorPresets: new Set(data.events.map((e) => e.colorId)),
+    }
     const now = Date.now()
     write(
       KINDS.flatMap((kind) =>
         expired<Base>(data[kind], now)
-          .filter((x) => kind !== 'shiftPresets' || !inUse.has(x.id))
+          .filter((x) => !inUse[kind]?.has(x.id))
           .map((item) => ({ kind, item, drop: true })),
       ),
     )

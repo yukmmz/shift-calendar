@@ -12,7 +12,7 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'], navigateFallbackDenylist: [/^\/__\//] },
       manifest: {
         name: 'シフトタップカレンダー',
-        short_name: 'シフト',
+        short_name: 'カレンダー',
         lang: 'ja',
         display: 'standalone',
         orientation: 'portrait',

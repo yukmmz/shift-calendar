@@ -1,0 +1,234 @@
+{
+ "app": "shift-calendar",
+ "format": 1,
+ "exportedAt": "2026-12-31T03:00:00.000Z",
+ "data": {
+  "shiftPresets": [
+   {
+    "id": "s0",
+    "name": "日",
+    "color": "#e2683f",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 0,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s1",
+    "name": "日2",
+    "color": "#d58b4f",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 1,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s2",
+    "name": "居残り",
+    "color": "#3a7d59",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 2,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s3",
+    "name": "遅出",
+    "color": "#5fbf98",
+    "start": "",
+    "end": "",
+    "hidden": true,
+    "order": 3,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s4",
+    "name": "休み",
+    "color": "#d2d2d2",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 4,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s5",
+    "name": "準夜",
+    "color": "#64bedc",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 5,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s6",
+    "name": "深夜",
+    "color": "#284bac",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 6,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s7",
+    "name": "日1",
+    "color": "#dfb27c",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 7,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s8",
+    "name": "10遅",
+    "color": "#87bd9d",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 8,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "s9",
+    "name": "年休",
+    "color": "#808080",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 9,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   }
+  ],
+  "assignPresets": [
+   {
+    "id": "a0",
+    "name": "手",
+    "color": "#d50000",
+    "hidden": false,
+    "order": 0,
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   }
+  ],
+  "days": [
+   {
+    "id": "2027-01-04",
+    "shiftIds": [
+     "s0"
+    ],
+    "assigns": [],
+    "memo": "",
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "2027-01-05",
+    "shiftIds": [
+     "s5"
+    ],
+    "assigns": [
+     {
+      "name": "手",
+      "color": "#d50000"
+     }
+    ],
+    "memo": "1行目\n2行目",
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   }
+  ],
+  "events": [
+   {
+    "id": "e0",
+    "title": "会議",
+    "startDate": "2027-01-08",
+    "endDate": "2027-01-08",
+    "allDay": false,
+    "startTime": "13:00",
+    "endTime": "14:00",
+    "color": "#039be5",
+    "location": "会議室",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "e1",
+    "title": "旅行",
+    "startDate": "2027-01-08",
+    "endDate": "2027-01-11",
+    "allDay": true,
+    "startTime": "13:00",
+    "endTime": "14:00",
+    "color": "#039be5",
+    "location": "",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "e2",
+    "title": "ヨガ",
+    "startDate": "2027-01-08",
+    "endDate": "2027-01-08",
+    "allDay": false,
+    "startTime": "13:00",
+    "endTime": "14:00",
+    "color": "#039be5",
+    "location": "",
+    "memo": "",
+    "repeat": {
+     "freq": "weekly",
+     "interval": 1,
+     "weekdays": [
+      5
+     ],
+     "monthlyBy": "date",
+     "until": null,
+     "count": 10
+    },
+    "exDates": [
+     "2027-01-15"
+    ],
+    "updatedAt": 1798686000000,
+    "deletedAt": null
+   },
+   {
+    "id": "e3",
+    "title": "消した",
+    "startDate": "2027-01-08",
+    "endDate": "2027-01-08",
+    "allDay": false,
+    "startTime": "13:00",
+    "endTime": "14:00",
+    "color": "#039be5",
+    "location": "",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 1798686000000,
+    "deletedAt": 1798686000000
+   }
+  ]
+ }
+}

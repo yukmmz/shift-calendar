@@ -1,39 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Snapshot, Store } from '../data/core.ts'
-import { addDays, diffDays, parts, today as readToday } from '../logic/date.ts'
-import { dateText, moveStart, newEvent, problem } from '../logic/event.ts'
+import { eventColor, firstColor } from '../logic/color.ts'
+import { addDays, parts, today as readToday } from '../logic/date.ts'
+import { dateText, newEvent, problem } from '../logic/event.ts'
 import { editEvent, removeEvent } from '../logic/repeat.ts'
 import type { Occurrence, Scope } from '../logic/repeat.ts'
 import { enterShift } from '../logic/shift.ts'
-import type { CalEvent, DateStr } from '../logic/types.ts'
+import type { CalEvent, ColorPreset, DateStr } from '../logic/types.ts'
 import { Calendar } from './Calendar.tsx'
-import type { Mode } from './Calendar.tsx'
 import { EventForm } from './EventForm.tsx'
+import { MonthPicker } from './MonthPicker.tsx'
 import { AssignPanel, ShiftPanel } from './Panels.tsx'
-import { DaySheet, MenuSheet, PresetSheet, ScopeSheet } from './Sheets.tsx'
+import { ColorSheet, DayInfo, MenuSheet, PresetSheet, ScopeSheet } from './Sheets.tsx'
 
 type Tab = 'shift' | 'assign' | 'event'
-type Open = '' | 'day' | 'menu' | 'shiftPresets' | 'assignPresets' | 'askSave' | 'askDelete'
+type Open = '' | 'month' | 'day' | 'menu' | 'shiftPresets' | 'assignPresets' | 'color' | 'colorPresets' | 'askSave' | 'askDelete'
 const TABS: [Tab, string][] = [
   ['shift', 'シフト'],
   ['assign', '割り当て'],
   ['event', '予定'],
 ]
-const MODES: [Mode, string][] = [
-  ['all', '月全体'],
-  ['near', '前後1週間'],
-  ['week', 'その週だけ'],
-]
-const MODE_KEY = 'shift-calendar-modes'
-// TODO: [ASSUMPTION] 見せ方はまだ決まっていないので、見本と同じ初期値にして、画面で切り替えられるようにしておく
-const FIRST_MODES: Record<Tab, Mode> = { shift: 'all', assign: 'all', event: 'week' }
-const readModes = (): Record<Tab, Mode> => {
-  try {
-    return { ...FIRST_MODES, ...JSON.parse(localStorage.getItem(MODE_KEY) ?? '{}') }
-  } catch {
-    return FIRST_MODES
-  }
-}
+// TODO: [ASSUMPTION] ダブルタップとみなす間隔（ミリ秒）
+const DOUBLE = 350
 
 /** 編集中の予定。old と occ は、すでにある予定を開いたときの元の内容とその回の開始日 */
 interface Editing {
@@ -42,17 +30,14 @@ interface Editing {
   old: CalEvent | null
   occ: DateStr
 }
-const blank = (date: DateStr): Editing => {
-  const ev = newEvent(date)
+/** 前回使った予定の色。端末ごとに覚える */
+const COLOR_KEY = 'shift-calendar-color'
+const blank = (date: DateStr, colors: ColorPreset[]): Editing => {
+  const ev = newEvent(date, firstColor(colors, localStorage.getItem(COLOR_KEY)))
   return { ev, first: ev, old: null, occ: '' }
 }
 
-/** 書きかけか。日付はカレンダーを押すだけで変わるので、新しい予定では長さだけを見る */
-const dirty = ({ ev, first, old }: Editing) => {
-  const key = (e: CalEvent) =>
-    JSON.stringify(old ? e : { ...e, startDate: '', endDate: diffDays(e.startDate, e.endDate) })
-  return key(ev) !== key(first)
-}
+const dirty = ({ ev, first }: Editing) => JSON.stringify(ev) !== JSON.stringify(first)
 /** 書きかけの予定の控え。スマホが裏のアプリを終わらせても続きから書けるようにする */
 const DRAFT_KEY = 'shift-calendar-draft'
 const readDraft = (): Editing | null => {
@@ -71,9 +56,8 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
   const [ym, setYm] = useState(sel.slice(0, 7))
   const [tab, setTab] = useState<Tab | ''>(draft ? 'event' : '')
   const [open, setOpen] = useState<Open>('')
-  const [modes, setModes] = useState(readModes)
   const [undo, setUndo] = useState<{ date: DateStr; shiftIds: string[] }[]>([])
-  const [edit, setEdit] = useState<Editing>(() => draft ?? blank(today))
+  const [edit, setEdit] = useState<Editing>(() => draft ?? blank(today, data.colorPresets))
   const [error, setError] = useState('')
 
   // 日付が変わった後にアプリへ戻ったとき、「今日」の印を直す
@@ -103,19 +87,26 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
     // 別の月を見ているときは、見えている月の1日から始める
     const from = !tab && !open && sel.slice(0, 7) !== ym ? `${ym}-01` : sel
     setSel(from)
-    if (t === 'event') setEdit(blank(from))
+    if (t === 'event') setEdit(blank(from, data.colorPresets))
     setTab(t)
   }
+  /** 最後に日付を押した時刻と、それで日付の位置が動いたか（詳細が開いた・月が変わった） */
+  const tap = useRef({ at: 0, moved: false })
+  const quick = () => Date.now() - tap.current.at < DOUBLE
   const pick = (d: DateStr) => {
+    if (!tab) {
+      // 位置が動いた直後の2回目は別の日付に当たりうるので、1回目に押した日のダブルタップとみなす
+      if (open === 'day' && quick() && (tap.current.moved || d === sel)) return openTab('event')
+      tap.current = { at: Date.now(), moved: open !== 'day' || d.slice(0, 7) !== ym }
+      setOpen('day')
+    }
     go(d)
-    if (!tab) setOpen('day')
-    if (tab === 'event') setEdit({ ...edit, ev: moveStart(edit.ev, d, edit.ev.startTime) })
   }
+  /** 別の月を見る。入力中なら、その月の1日を選ぶ */
+  const show = (to: string) => (tab ? pick(`${to}-01`) : setYm(to))
   const month = (n: number) => {
     const { y, m } = parts(`${ym}-01`)
-    const first = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10)
-    if (tab) pick(first)
-    else setYm(first.slice(0, 7))
+    show(new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7))
   }
 
   const remember = () =>
@@ -154,6 +145,7 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
     const ev = { ...edit.ev, title: edit.ev.title.trim() }
     if (edit.old) store.apply(editEvent(edit.old, ev, edit.occ, scope, crypto.randomUUID()))
     else store.save('events', { ...ev, id: crypto.randomUUID() })
+    if (ev.colorId) localStorage.setItem(COLOR_KEY, ev.colorId)
     done(ev.startDate)
   }
   const remove = (scope: Scope) => {
@@ -168,15 +160,6 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
     else save('all')
   }
 
-  const setMode = (m: Mode) => {
-    if (!tab) return
-    const next = { ...modes, [tab]: m }
-    setModes(next)
-    localStorage.setItem(MODE_KEY, JSON.stringify(next))
-  }
-  const mode = tab ? modes[tab] : 'all'
-  const heading = tab !== 'event' ? dateText(sel) : edit.old ? '予定を編集' : '予定を追加'
-
   return (
     <>
       <header>
@@ -184,11 +167,15 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
           ☰
         </button>
         <h1>
-          {parts(`${ym}-01`).y}年{parts(`${ym}-01`).m}月
+          <button aria-haspopup="dialog" onClick={() => setOpen('month')}>
+            {parts(`${ym}-01`).y}年{parts(`${ym}-01`).m}月<small aria-hidden="true">▾</small>
+          </button>
         </h1>
         {(snap.pending || !snap.synced) && <span className="sync">{snap.pending ? '未同期の変更あり' : '圏外'}</span>}
         <button aria-label="今日へ" onClick={() => (tab ? pick(today) : go(today))}>
-          <span className="td">{parts(today).d}</span>
+          <svg className="td" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5 3.5 9.5 8 14 M4 9.5h10.5a5 5 0 0 1 0 10H10" />
+          </svg>
         </button>
         <button className="ar" aria-label="前の月" onClick={() => month(-1)}>
           ‹
@@ -197,40 +184,32 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
           ›
         </button>
       </header>
-      <Calendar data={data} ym={ym} sel={sel} today={today} mode={mode} marked={tab !== '' || open === 'day'} onPick={pick} onMonth={month} />
-      {tab && (
-        <section className={mode === 'all' ? 'panel' : 'panel grow'} key={tab}>
+      <Calendar data={data} ym={ym} sel={sel} today={today} marked={tab !== '' || open === 'day'} onPick={pick} onMonth={month} />
+      {(tab === 'shift' || tab === 'assign') && (
+        <section className="panel" key={tab}>
           <div className="pt">
-            <b>{heading}</b>
+            <b>{dateText(sel)}</b>
             {tab === 'shift' && (
               <button disabled={!undo.length} onClick={back}>
                 1つ戻す
               </button>
             )}
-            <button onClick={() => mayDrop() && setTab('')}>閉じる</button>
-          </div>
-          <div className="seg" role="group" aria-label="入力中のカレンダー表示">
-            {MODES.map(([k, l]) => (
-              <button key={k} aria-pressed={mode === k} onClick={() => setMode(k)}>
-                {l}
-              </button>
-            ))}
+            <button onClick={() => setTab('')}>閉じる</button>
           </div>
           {tab === 'shift' && <ShiftPanel data={data} onShift={shift} onSkip={skip} onSettings={() => setOpen('shiftPresets')} />}
           {tab === 'assign' && <AssignPanel data={data} store={store} date={sel} onSettings={() => setOpen('assignPresets')} />}
-          {tab === 'event' && (
-            <EventForm
-              ev={edit.ev}
-              error={error}
-              onChange={(ev) => {
-                setEdit({ ...edit, ev })
-                if (ev.startDate !== sel) go(ev.startDate)
-              }}
-              onSave={trySave}
-              onDelete={() => (edit.old!.repeat ? setOpen('askDelete') : remove('all'))}
-            />
-          )}
         </section>
+      )}
+      {!tab && open === 'day' && (
+        <DayInfo
+          data={data}
+          date={sel}
+          onMove={(n) => go(addDays(sel, n))}
+          onTab={openTab}
+          isDouble={() => quick() && tap.current.moved}
+          onEdit={editOcc}
+          onClose={() => setOpen('')}
+        />
       )}
       <nav>
         {TABS.map(([k, l]) => (
@@ -239,10 +218,32 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
           </button>
         ))}
       </nav>
-      {open === 'day' && (
-        <DaySheet data={data} date={sel} onMove={(n) => go(addDays(sel, n))} onTab={openTab} onEdit={editOcc} onClose={() => setOpen('')} />
+      {tab === 'event' && (
+        <EventForm
+          ev={edit.ev}
+          color={eventColor(edit.ev, data.colorPresets)}
+          error={error}
+          onChange={(ev) => {
+            setEdit({ ...edit, ev })
+            if (ev.startDate !== sel) go(ev.startDate)
+          }}
+          onColor={() => setOpen('color')}
+          onSave={trySave}
+          onDelete={() => (edit.old!.repeat ? setOpen('askDelete') : remove('all'))}
+          onClose={() => mayDrop() && setTab('')}
+        />
       )}
-      {open === 'menu' && <MenuSheet data={data} store={store} onLeave={() => {
+      {open === 'month' && (
+        <MonthPicker
+          ym={ym}
+          onPick={(to) => {
+            setOpen('')
+            show(to)
+          }}
+          onClose={() => setOpen('')}
+        />
+      )}
+      {open === 'menu' && <MenuSheet data={data} store={store} synced={snap.synced} onLeave={() => {
             // 別の人がログインしたときに見えないよう、控えを消す
             localStorage.removeItem(DRAFT_KEY)
             onLeave()
@@ -250,6 +251,19 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
       {(open === 'shiftPresets' || open === 'assignPresets') && (
         <PresetSheet kind={open} data={data} store={store} onClose={() => setOpen('')} />
       )}
+      {open === 'color' && (
+        <ColorSheet
+          presets={data.colorPresets}
+          value={edit.ev.colorId}
+          onPick={(p) => {
+            setEdit({ ...edit, ev: { ...edit.ev, colorId: p.id, color: p.color } })
+            setOpen('')
+          }}
+          onSettings={() => setOpen('colorPresets')}
+          onClose={() => setOpen('')}
+        />
+      )}
+      {open === 'colorPresets' && <PresetSheet kind="colorPresets" data={data} store={store} onClose={() => setOpen('color')} />}
       {open === 'askSave' && (
         <ScopeSheet
           verb="変更"

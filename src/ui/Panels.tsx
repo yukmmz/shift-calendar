@@ -4,9 +4,10 @@ import { alive } from '../logic/trash.ts'
 import type { AllData, DateStr } from '../logic/types.ts'
 import { paint, useDraft } from './parts.tsx'
 
-const visible = <T extends { hidden: boolean; order: number; deletedAt: number | null; id: string; updatedAt: number }>(l: T[]) =>
+/** 入力欄に並べるボタン。名前を付けていないものは出さない */
+const visible = <T extends { name: string; hidden: boolean; order: number; deletedAt: number | null; id: string; updatedAt: number }>(l: T[]) =>
   alive(l)
-    .filter((p) => !p.hidden)
+    .filter((p) => !p.hidden && p.name)
     .sort((a, b) => a.order - b.order)
 
 interface ShiftProps {
