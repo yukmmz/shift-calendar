@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { Kind, Store } from '../data/core.ts'
 import { exportText, parseBackup } from '../logic/backup.ts'
 import type { Backup } from '../logic/backup.ts'
-import { colorList, eventColor, nextColor } from '../logic/color.ts'
+import { colorList, eventColor, holidayColor, holidayPreset, nextColor } from '../logic/color.ts'
 import { today } from '../logic/date.ts'
 import { dateText, NO_TITLE, repeatText, spanText } from '../logic/event.ts'
 import { holiday } from '../logic/holiday.ts'
@@ -11,6 +11,7 @@ import type { Occurrence, Scope } from '../logic/repeat.ts'
 import { move } from '../logic/shift.ts'
 import { alive, KEEP_DAYS, trashed } from '../logic/trash.ts'
 import type { AllData, AssignPreset, Base, ColorPreset, DateStr, ShiftPreset } from '../logic/types.ts'
+import { FeedbackPage, hasNews, HistorySheet, HowSheet, ShareSheet, version, WipeSheet } from './About.tsx'
 import { InstallGuide, isIos } from './InstallGuide.tsx'
 import { paint, Sheet, useDraft, useEscape } from './parts.tsx'
 
@@ -186,9 +187,9 @@ const PRESET_TITLE: Record<PresetKind, string> = {
 }
 type Preset = AssignPreset & Partial<Pick<ShiftPreset, 'start' | 'end'>>
 export function PresetSheet({ kind, data, store, onClose }: { kind: PresetKind; data: AllData; store: Store; onClose: () => void }) {
-  const list: Preset[] = alive<Preset>(data[kind]).sort((a, b) => a.order - b.order)
   const isShift = kind === 'shiftPresets'
   const isColor = kind === 'colorPresets'
+  const list: Preset[] = isColor ? colorList(data.colorPresets) : alive<Preset>(data[kind]).sort((a, b) => a.order - b.order)
   const add = () => {
     const base = {
       id: crypto.randomUUID(),
@@ -203,7 +204,8 @@ export function PresetSheet({ kind, data, store, onClose }: { kind: PresetKind; 
     else store.save(kind, base)
   }
   return (
-    <Sheet title={<b>{PRESET_TITLE[kind]}</b>} onClose={onClose}>
+    <Sheet title={<b>{isColor ? '予定と祝日の色' : PRESET_TITLE[kind]}</b>} onClose={onClose}>
+      {isColor && <HolidayRow color={holidayColor(data.colorPresets)} onColor={(c) => store.save('colorPresets', holidayPreset(c))} />}
       {isColor && <p className="note">左の四角を押すと色を変えられます。名前は「仕事」など自由で、空欄でもかまいません。</p>}
       {list.map((p, i) => (
         <PresetRow
@@ -223,6 +225,16 @@ export function PresetSheet({ kind, data, store, onClose }: { kind: PresetKind; 
         </button>
       </div>
     </Sheet>
+  )
+}
+
+function HolidayRow({ color, onColor }: { color: string; onColor: (c: string) => void }) {
+  const draft = useDraft(color, onColor)
+  return (
+    <label className="pr one">
+      <input type="color" aria-label="祝日の色" {...draft} />
+      <span>祝日の色</span>
+    </label>
   )
 }
 
@@ -268,8 +280,34 @@ function PresetRow({ p, isColor, first, last, onPatch, onMove, onTrash }: RowPro
   )
 }
 
-export function MenuSheet({ data, store, synced, onLeave, onClose }: { data: AllData; store: Store; synced: boolean; onLeave: () => void; onClose: () => void }) {
-  const [page, setPage] = useState<'' | 'trash' | 'install' | 'colors' | 'backup'>('')
+type Page = 'colors' | 'trash' | 'backup' | 'how' | 'install' | 'share' | 'feedback' | 'history' | 'wipe'
+const MENU: [Page, string][][] = [
+  [
+    ['colors', '予定と祝日の色'],
+    ['trash', 'ゴミ箱'],
+    ['backup', 'バックアップと復元'],
+  ],
+  [
+    ['how', '使い方'],
+    ['install', 'ホーム画面に追加する方法'],
+  ],
+  [
+    ['share', 'このアプリを共有'],
+    ['feedback', 'フィードバックを送る'],
+    ['history', 'バージョンと更新履歴'],
+  ],
+  [['wipe', '全データの削除']],
+]
+interface MenuProps {
+  data: AllData
+  store: Store
+  synced: boolean
+  onWipe: () => void
+  onLeave: () => void
+  onClose: () => void
+}
+export function MenuSheet({ data, store, synced, onWipe, onLeave, onClose }: MenuProps) {
+  const [page, setPage] = useState<Page | ''>('')
   if (page === 'install') {
     return (
       <Sheet title={<b>ホーム画面に追加</b>} onClose={onClose}>
@@ -311,23 +349,34 @@ export function MenuSheet({ data, store, synced, onLeave, onClose }: { data: All
       </Sheet>
     )
   }
+  if (page === 'feedback') return <FeedbackPage onClose={onClose} />
+  if (page === 'history') return <HistorySheet onClose={onClose} />
+  if (page === 'how') return <HowSheet onClose={onClose} />
+  if (page === 'share') return <ShareSheet onClose={onClose} />
+  if (page === 'wipe') return <WipeSheet synced={synced} onBackup={() => saveBackup(data)} onWipe={onWipe} onClose={onClose} />
   return (
     <Sheet title={<b>メニュー</b>} onClose={onClose}>
-      <button className="row" onClick={() => setPage('colors')}>
-        予定の色
-      </button>
-      <button className="row" onClick={() => setPage('trash')}>
-        ゴミ箱
-      </button>
-      <button className="row" onClick={() => setPage('backup')}>
-        バックアップと復元
-      </button>
-      <button className="row" onClick={() => setPage('install')}>
-        ホーム画面に追加する方法
-      </button>
-      <button className="row" onClick={onLeave}>
-        ログアウト
-      </button>
+      {MENU.map((g) => (
+        <div className="grp" key={g[0][0]}>
+          {g.map(([k, label]) => (
+            <button key={k} className={k === 'wipe' ? 'hol' : ''} onClick={() => setPage(k)}>
+              <span>{label}</span>
+              {k === 'history' && (
+                <small>
+                  {hasNews() && <i role="img" aria-label="新しい更新があります" />}
+                  {version}
+                </small>
+              )}
+              <span aria-hidden="true">›</span>
+            </button>
+          ))}
+          {g[0][0] === 'wipe' && (
+            <button onClick={onLeave}>
+              <span>ログアウト</span>
+            </button>
+          )}
+        </div>
+      ))}
     </Sheet>
   )
 }
@@ -352,11 +401,13 @@ async function saveFile(text: string, name: string): Promise<string> {
   return '「ダウンロード」に保存しました。'
 }
 
+const saveBackup = (data: AllData) => saveFile(exportText(data), `calendar-backup-${today()}.json`)
+
 function BackupSheet({ data, store, synced, onClose }: { data: AllData; store: Store; synced: boolean; onClose: () => void }) {
   const [note, setNote] = useState('')
   const [found, setFound] = useState<Backup | null>(null)
   const file = useRef<HTMLInputElement>(null)
-  const save = async () => setNote(await saveFile(exportText(data), `calendar-backup-${today()}.json`))
+  const save = async () => setNote(await saveBackup(data))
   const load = async (f: File) => {
     setNote('')
     setFound(null)

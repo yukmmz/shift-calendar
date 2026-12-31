@@ -1,6 +1,7 @@
 import type { Backup } from '../logic/backup.ts'
 import type { Change } from '../logic/repeat.ts'
-import { emptyDay } from '../logic/shift.ts'
+import { initialColorPresets } from '../logic/color.ts'
+import { emptyDay, initialShiftPresets } from '../logic/shift.ts'
 import type { AllData, Base, DateStr, DayRecord } from '../logic/types.ts'
 
 export type Kind = keyof AllData
@@ -56,6 +57,13 @@ export const makeActions = (data: AllData, write: (ops: Op[]) => void) => {
       })
       write([...added(b), ...extra])
     },
+    /** 全データを消し、初めて使うときのボタンと色だけに戻す */
+    wipe: () =>
+      write([
+        ...KINDS.flatMap((kind) => (data[kind] as Base[]).map((item): Op => ({ kind, item, drop: true }))),
+        ...initialShiftPresets().map((item): Op => ({ kind: 'shiftPresets', item })),
+        ...initialColorPresets().map((item): Op => ({ kind: 'colorPresets', item })),
+      ]),
   }
 }
 export type Store = ReturnType<typeof makeActions> & { close: () => void }

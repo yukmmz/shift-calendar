@@ -114,6 +114,30 @@ nav [aria-pressed=true]{background:var(--acbg)}
 .wheel div{height:44px;line-height:44px;font-size:18px;color:var(--sub);scroll-snap-align:center}
 .wheel .on{color:var(--ink);font-size:21px}
 .sheet{background:var(--panel);width:100%;max-height:86%;overflow-y:auto;border-radius:28px 28px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.grp{background:var(--tone);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.grp button{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 14px;text-align:left}
+.grp button+button{border-top:1px solid var(--line)}
+.grp span:first-child{flex:1}
+.grp small{color:var(--sub);font-size:14px}
+.grp i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:6px}
+.rel h3,.fb h3{font-size:16px;font-weight:600;margin:14px 0 4px}
+.rel small,.fb h3 small{font-size:13px;font-weight:400;color:var(--sub);margin-left:8px}
+.rel ul{margin:0;padding-left:22px;font-size:15px}
+.how{margin:0;font-size:15px}
+.how div{display:grid;grid-template-columns:2fr 3fr;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.how dt{font-weight:600}
+.how dd{margin:0}
+.qr{display:block;width:min(220px,60%);margin:8px auto;border-radius:12px}
+.fb{padding:0 16px}
+.fb h2{font-size:20px;font-weight:500;margin:4px 0 12px}
+.trap{position:absolute;left:-9999px}
+.shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.shots>*{position:relative;aspect-ratio:1;border-radius:12px;background:var(--tone);overflow:hidden}
+.shots img,.shots video{width:100%;height:100%;object-fit:cover;display:block}
+.shots div button{position:absolute;top:0;right:0;width:44px;height:44px;display:grid;place-items:start end;padding:4px}
+.shots div span{width:24px;height:24px;border-radius:50%;background:#000b;color:#fff;font-size:13px;line-height:24px}
+.shots .add{font-size:24px;color:var(--ac)}
+.shots .add small{display:block;font-size:13px}
 .sheet h2{font-size:14px;margin:14px 0 4px;color:var(--sub);font-weight:600}
 .row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--tone);border-radius:12px;padding:9px 14px;margin-bottom:6px;min-height:48px;overflow-wrap:anywhere}
 .row>i{width:6px;align-self:stretch;border-radius:3px;flex:none}
@@ -141,9 +165,25 @@ nav [aria-pressed=true]{background:var(--acbg)}
 .tags .none{border:1px dashed var(--sub);font-size:14px;font-weight:400}
 .sum+hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .pr{background:var(--tone);border-radius:12px;padding:8px;margin-bottom:8px}
+.pr.one{display:flex;gap:10px;align-items:center;margin-top:4px}
 .pr>div{display:flex;gap:6px;align-items:center}
 .pr>div+div{margin-top:6px}
 .pr .gap{flex:1}
 .pr input[type=color]{width:44px;height:44px;border:0;background:none;padding:0;flex:none}
 .pr button{min-width:44px;height:44px;font-size:14px;border:1px solid var(--line);border-radius:8px;flex:none;padding:0 8px}
 .pr.hid{opacity:.55}
+/* まとめて入れる */
+.fb h2 button{font:inherit;min-height:44px}
+.fb h2 small{font-size:14px;color:var(--sub);margin-left:4px}
+.fb summary{min-height:44px;line-height:44px;color:var(--ac);font-size:14px}
+.fb .raw{background:var(--tone);border-radius:12px;padding:12px;margin:0 0 10px;font-size:13px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.imp{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:56px;margin:0 -12px;border-bottom:1px solid var(--line)}
+.imp>*{border-top:1px solid var(--line)}
+.imp button{display:flex;flex-direction:column;gap:3px;padding:2px;overflow:hidden}
+.imp button>span:first-child{display:flex;align-items:center;gap:4px;font-size:13px;line-height:20px;font-weight:500;padding-left:4px}
+.imp .s{margin:0;width:100%;max-width:none;font-size:13px;line-height:24px;text-align:center}
+.imp .keep{opacity:.4}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);flex:none}
+.x{color:var(--red);font-size:18px;line-height:18px}
+.key{list-style:none;margin:10px 0;padding:0;font-size:13px;color:var(--sub)}
+.ps [aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}

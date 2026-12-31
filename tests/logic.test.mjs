@@ -4,10 +4,12 @@ import { addDays, isDate, monthGrid, today, weekday } from '../src/logic/date.ts
 import { editEvent, occurrences, removeEvent } from '../src/logic/repeat.ts'
 import { addAssign, emptyDay, enterShift, initialShiftPresets, move, removeAssign, textOn } from '../src/logic/shift.ts'
 import { alive, expired, trashed } from '../src/logic/trash.ts'
-import { eventColor, firstColor, initialColorPresets, nextColor } from '../src/logic/color.ts'
+import { colorList, eventColor, firstColor, holidayColor, holidayPreset, initialColorPresets, nextColor } from '../src/logic/color.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { applyLocal, makeActions } from '../src/data/core.ts'
 import { exportText, parseBackup } from '../src/logic/backup.ts'
+import { changed, parseAnswer, placeIn, promptText } from '../src/logic/importShift.ts'
+import { findMarks, likeness, place } from '../src/logic/shot.ts'
 
 const ev = (o = {}) => ({
   id: 'e', title: 't', startDate: '2027-01-04', endDate: '2027-01-04',
@@ -223,4 +225,85 @@ test('予定の色: 変えると前の予定も変わり、消してもそのま
   assert.equal(firstColor(removed, 'initial-3').colorId, 'initial-0')
   assert.deepEqual(eventColor({ color: '#616161' }, list), { color: '#616161', name: '' })
   assert.equal(nextColor(list), '#8e24aa')
+})
+
+test('祝日の色は予定の色の一覧に混ざらない', () => {
+  const list = [holidayPreset('#123456'), ...initialColorPresets()]
+  assert.equal(holidayColor(list), '#123456')
+  assert.equal(holidayColor(initialColorPresets()), '#0b8043')
+  assert.equal(colorList(list).length, 5)
+  assert.equal(firstColor(list, 'holiday').colorId, 'initial-0')
+})
+
+test('全データの削除: 最初のボタンと色だけになる', () => {
+  const { data, store } = open()
+  store.save('events', ev({ id: 'a' }), ev({ id: 'b', deletedAt: 1 }))
+  store.save('assignPresets', { ...initialColorPresets()[0], id: 'p', name: '手' })
+  store.save('colorPresets', holidayPreset('#123456'))
+  store.patch('colorPresets', 'initial-0', { name: '仕事' })
+  store.day('2027-01-01', (d) => ({ ...d, memo: 'x' }))
+  store.wipe()
+  assert.deepEqual(data, open().data)
+})
+
+test('更新履歴の先頭は今の版で、新しい順', async () => {
+  const { CHANGELOG } = await import('../src/logic/changelog.ts')
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.equal(CHANGELOG[0].version, version)
+  const n = CHANGELOG.map((r) => r.version.split('.').reduce((a, x) => a * 1000 + Number(x), 0))
+  assert.deepEqual(n, n.toSorted((a, b) => b - a))
+})
+
+const SHIFTS = [{ id: 'a', name: '日' }, { id: 'b', name: '日2' }, { id: 'c', name: '準夜' }]
+test('まとめて入れる: 外部 AI の答えを読む', () => {
+  const s = parseAnswer('はい。\n```json\n{"month":"2026-12","shifts":{"2026-12-01":"準夜","2026-12-02":"日２ ","2026-12-03":"？","2026-12-04":"夜勤","2026-12-05":"","2027-01-01":"日",}}\n```\n以上です', SHIFTS)
+  assert.equal(s.ym, '2026-12')
+  assert.deepEqual([...s.days].map(([d, r]) => [d, r.id]), [[1, 'c'], [2, 'b'], [3, null], [4, null]])
+  assert.equal(s.days.get(4).raw, '夜勤')
+  assert.equal(parseAnswer('{“month”:“2026/2”,“shifts”:{“1”:“日”}}', SHIFTS).ym, '2026-02')
+  for (const t of ['', '読めません', '{"month":"2026-12"}', '{"shifts":{}}', '{"shifts":null}', '{"month":"2026-12","shifts":["日","日2"]}', '[1]']) assert.throws(() => parseAnswer(t, SHIFTS))
+  assert.ok(promptText(['日', '準夜']).includes('- 準夜'))
+})
+test('まとめて入れる: 月に当てはめ、変わる日だけを保存する', () => {
+  const s = parseAnswer('{"month":"2026-12","shifts":{"1":"日","2":"日","3":"？","31":"日2"}}', SHIFTS)
+  assert.equal(placeIn(s, '2026-11').lost, 1)
+  const { reads, lost } = placeIn(s, '2026-12')
+  assert.deepEqual([[...reads.keys()], lost], [['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-31'], 0])
+  const days = [{ ...emptyDay('2026-12-01'), shiftIds: ['a'] }, { ...emptyDay('2026-12-02'), shiftIds: ['c'], assigns: [{ name: '手', color: '#000000' }], memo: 'm' }, { ...emptyDay('2026-12-03'), shiftIds: ['c'] }]
+  const out = changed(reads, days)
+  assert.deepEqual(out.map((d) => [d.id, d.shiftIds[0]]), [['2026-12-02', 'a'], ['2026-12-31', 'b']])
+  assert.deepEqual([out[0].memo, out[0].assigns.length], ['m', 1])
+})
+test('まとめて入れる: 日付の数字から何週目かを決める', () => {
+  // 2026年12月は火曜始まり。最初の2週に帯が無く、1つは数字を読み違えている
+  const marks = [[0, 0, 13], [0, 3, 16], [1, 1, 21], [1, 2, 7], [1, 4, null]].map(([week, col, day]) => ({ week, col, day }))
+  const r = place(marks)
+  assert.deepEqual([r.first, r.cells.map((c) => c.week)], [2, [2, 2, 3, 3, 3]])
+  // 1週おきにしか帯が無い
+  assert.deepEqual(place([[0, 2, 1], [1, 2, 15], [2, 2, 29]].map(([week, col, day]) => ({ week, col, day }))).cells.map((c) => c.week), [0, 2, 4])
+  assert.equal(place([{ week: 0, col: 0, day: null }]).first, null)
+  const cells = r.cells.map((c) => ({ ...c, read: { id: 'a', raw: '' } }))
+  assert.deepEqual([...placeIn({ ym: null, cells, first: 2 }, '2026-12').reads.keys()], ['2026-12-13', '2026-12-16', '2026-12-21', '2026-12-22', '2026-12-24'])
+  assert.equal(placeIn({ ym: null, cells, first: 2 }, '2026-11').fits, false)
+})
+test('まとめて入れる: 画素から帯を見つけ、文字の形で比べる', () => {
+  const W = 700
+  const H = 900
+  const data = new Uint8ClampedArray(W * H * 4).fill(255)
+  const box = (x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) data.set(c, (y * W + x) * 4) }
+  const put = (week, col, letter) => {
+    const x = col * 100
+    const y = 200 + week * 200
+    box(x + 2, y, x + 98, y + 28, [40, 80, 170])
+    box(x + 40, y + 5, x + 45, y + 23, [255, 255, 255])
+    if (letter === 'L') box(x + 40, y + 19, x + 58, y + 23, [255, 255, 255])
+    else box(x + 40, y + 5, x + 58, y + 9, [255, 255, 255])
+  }
+  put(0, 2, 'L'); put(0, 6, 'F'); put(1, 0, 'F'); put(2, 3, 'L')
+  const m = findMarks({ width: W, height: H, data })
+  assert.deepEqual(m.map((k) => [k.week, k.col]).sort(), [[0, 2], [0, 6], [1, 0], [2, 3]])
+  const at = (w, c) => m.find((k) => k.week === w && k.col === c).ink
+  const like = { name: 'L', ink: at(0, 2), cuts: [[0, 1]] }
+  assert.ok(likeness(at(2, 3), like) > 0.95 && likeness(at(0, 6), like) < 0.6)
+  assert.deepEqual(findMarks({ width: W, height: H, data: new Uint8ClampedArray(W * H * 4) }), [])
 })

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { eventColor } from '../logic/color.ts'
+import { eventColor, holidayColor } from '../logic/color.ts'
 import { addDays, monthGrid, parts } from '../logic/date.ts'
 import { dateText, NO_TITLE, WEEK } from '../logic/event.ts'
 import { holiday, holidays } from '../logic/holiday.ts'
@@ -9,7 +9,6 @@ import { occurrences } from '../logic/repeat.ts'
 import type { AllData, DateStr } from '../logic/types.ts'
 import { paint } from './parts.tsx'
 
-const HOLIDAY_COLOR = '#0b8043'
 /** 日付の行と、予定1段の高さ（px）。style.css の .bars・.ev と合わせる */
 const HEAD = 25
 const ROW = 18
@@ -55,7 +54,7 @@ export function Calendar({ data, ym, sel, today, marked, onPick, onMonth }: Prop
     const hol = holidays(from, to).map((h) => ({
       key: `holiday/${h.date}`,
       title: h.name,
-      color: HOLIDAY_COLOR,
+      color: holidayColor(data.colorPresets),
       start: h.date,
       end: h.date,
     }))

@@ -20,9 +20,10 @@ interface ShiftProps {
   data: AllData
   onShift: (id: string | null) => void
   onSkip: () => void
+  onImport: () => void
   onSettings: () => void
 }
-export const ShiftPanel = ({ data, onShift, onSkip, onSettings }: ShiftProps) => (
+export const ShiftPanel = ({ data, onShift, onSkip, onImport, onSettings }: ShiftProps) => (
   <div className="ps">
     {visible(data.shiftPresets).map((p) => (
       <button key={p.id} style={paint(p.color)} onClick={() => onShift(p.id)}>
@@ -34,6 +35,11 @@ export const ShiftPanel = ({ data, onShift, onSkip, onSettings }: ShiftProps) =>
     </button>
     <button className="tool" onClick={onSkip}>
       飛ばす
+    </button>
+    <button className="tool" aria-label="まとめて入れる" onClick={onImport}>
+      まとめて
+      <br />
+      入れる
     </button>
     <button className="tool" aria-label="設定" onClick={onSettings}>
       <Gear />

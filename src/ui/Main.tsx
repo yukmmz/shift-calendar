@@ -9,12 +9,13 @@ import { enterShift } from '../logic/shift.ts'
 import type { CalEvent, ColorPreset, DateStr } from '../logic/types.ts'
 import { Calendar } from './Calendar.tsx'
 import { EventForm } from './EventForm.tsx'
+import { ImportPage } from './Import.tsx'
 import { MonthPicker } from './MonthPicker.tsx'
 import { AssignPanel, ShiftPanel } from './Panels.tsx'
 import { ColorSheet, ConfirmDelete, DayInfo, MenuSheet, PresetSheet, ScopeSheet } from './Sheets.tsx'
 
 type Tab = 'shift' | 'assign' | 'event'
-type Open = '' | 'month' | 'day' | 'menu' | 'shiftPresets' | 'assignPresets' | 'color' | 'colorPresets' | 'askSave' | 'askDelete'
+type Open = '' | 'month' | 'day' | 'menu' | 'shiftPresets' | 'assignPresets' | 'color' | 'colorPresets' | 'askSave' | 'askDelete' | 'import'
 const TABS: [Tab, string][] = [
   ['shift', 'シフト'],
   ['assign', '割り当て'],
@@ -196,7 +197,7 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
             )}
             <button onClick={() => setTab('')}>閉じる</button>
           </div>
-          {tab === 'shift' && <ShiftPanel data={data} onShift={shift} onSkip={skip} onSettings={() => setOpen('shiftPresets')} />}
+          {tab === 'shift' && <ShiftPanel data={data} onShift={shift} onSkip={skip} onImport={() => setOpen('import')} onSettings={() => setOpen('shiftPresets')} />}
           {tab === 'assign' && <AssignPanel data={data} store={store} date={sel} onSettings={() => setOpen('assignPresets')} />}
         </section>
       )}
@@ -244,7 +245,11 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
           onClose={() => setOpen('')}
         />
       )}
-      {open === 'menu' && <MenuSheet data={data} store={store} synced={snap.synced} onLeave={() => {
+      {open === 'menu' && <MenuSheet data={data} store={store} synced={snap.synced} onWipe={() => {
+            localStorage.removeItem(COLOR_KEY)
+            setUndo([])
+            store.wipe()
+          }} onLeave={() => {
             // 別の人がログインしたときに見えないよう、控えを消す
             localStorage.removeItem(DRAFT_KEY)
             onLeave()
@@ -265,6 +270,21 @@ export function Main({ store, snap, onLeave }: { store: Store; snap: Snapshot; o
         />
       )}
       {open === 'colorPresets' && <PresetSheet kind="colorPresets" data={data} store={store} onClose={() => setOpen('color')} />}
+      {open === 'import' && (
+        <ImportPage
+          data={data}
+          store={store}
+          ym={ym}
+          onDone={(to) => {
+            // 「1つ戻す」は1日ずつの入力のためのもの。まとめて入れた後に押すと、別の日が戻って紛らわしい
+            setUndo([])
+            setOpen('')
+            setTab('')
+            go(`${to}-01`)
+          }}
+          onClose={() => setOpen('')}
+        />
+      )}
       {open === 'askSave' && (
         <ScopeSheet
           verb="変更"
