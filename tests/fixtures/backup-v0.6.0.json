@@ -1,0 +1,406 @@
+{
+ "app": "shift-calendar",
+ "format": 1,
+ "exportedAt": "2027-01-28T00:20:17.121Z",
+ "data": {
+  "shiftPresets": [
+   {
+    "id": "initial-0",
+    "name": "日",
+    "color": "#e2683f",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 0,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-1",
+    "name": "日2",
+    "color": "#d58b4f",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 1,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-2",
+    "name": "居残り",
+    "color": "#3a7d59",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 2,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-3",
+    "name": "遅出",
+    "color": "#5fbf98",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 3,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-4",
+    "name": "休み",
+    "color": "#d2d2d2",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 4,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-5",
+    "name": "準夜",
+    "color": "#64bedc",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 5,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-6",
+    "name": "深夜",
+    "color": "#284bac",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 6,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-7",
+    "name": "日1",
+    "color": "#dfb27c",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 7,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-8",
+    "name": "10遅",
+    "color": "#87bd9d",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 8,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-9",
+    "name": "年休",
+    "color": "#808080",
+    "start": "",
+    "end": "",
+    "hidden": false,
+    "order": 9,
+    "updatedAt": 0,
+    "deletedAt": null
+   }
+  ],
+  "assignPresets": [
+   {
+    "id": "7e6116a3-6d57-429c-9ff2-fc98fe8e9f0f",
+    "name": "手",
+    "color": "#5b7fa6",
+    "hidden": false,
+    "order": 0,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "8a73e868-a73d-4207-ab95-00d336326541",
+    "name": "外",
+    "color": "#5b7fa6",
+    "hidden": false,
+    "order": 1,
+    "updatedAt": 0,
+    "deletedAt": null
+   }
+  ],
+  "colorPresets": [
+   {
+    "id": "initial-0",
+    "name": "",
+    "color": "#d50000",
+    "hidden": false,
+    "order": 0,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-1",
+    "name": "",
+    "color": "#039be5",
+    "hidden": false,
+    "order": 1,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-2",
+    "name": "",
+    "color": "#f6bf26",
+    "hidden": false,
+    "order": 2,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-3",
+    "name": "",
+    "color": "#0b8043",
+    "hidden": false,
+    "order": 3,
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "initial-4",
+    "name": "",
+    "color": "#f4511e",
+    "hidden": false,
+    "order": 4,
+    "updatedAt": 0,
+    "deletedAt": null
+   }
+  ],
+  "days": [
+   {
+    "id": "2027-01-28",
+    "shiftIds": [
+     "initial-0"
+    ],
+    "assigns": [],
+    "memo": "",
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "2027-01-29",
+    "shiftIds": [
+     "initial-1"
+    ],
+    "assigns": [],
+    "memo": "",
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "2027-01-30",
+    "shiftIds": [
+     "initial-6"
+    ],
+    "assigns": [],
+    "memo": "",
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "2027-01-31",
+    "shiftIds": [
+     "initial-4"
+    ],
+    "assigns": [],
+    "memo": "",
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "2027-02-01",
+    "shiftIds": [
+     "initial-5"
+    ],
+    "assigns": [],
+    "memo": "",
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "2027-02-03",
+    "shiftIds": [
+     "initial-2"
+    ],
+    "assigns": [],
+    "memo": "",
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "2027-02-04",
+    "shiftIds": [],
+    "assigns": [
+     {
+      "name": "手",
+      "color": "#5b7fa6"
+     },
+     {
+      "name": "外",
+      "color": "#5b7fa6"
+     },
+     {
+      "name": "手",
+      "color": "#5b7fa6"
+     }
+    ],
+    "memo": "<b>午後</b>から",
+    "updatedAt": 0,
+    "deletedAt": null
+   }
+  ],
+  "events": [
+   {
+    "id": "1627325d-c89c-4969-9a84-58e8d323a3f9",
+    "title": "ヨガ",
+    "startDate": "2027-02-04",
+    "endDate": "2027-02-04",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": {
+     "freq": "weekly",
+     "interval": 1,
+     "weekdays": [],
+     "monthlyBy": "date",
+     "until": "2027-02-17",
+     "count": null
+    },
+    "exDates": [
+     "2027-02-11"
+    ],
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "bf48755d-a812-4a6d-89d7-39e067282742",
+    "title": "旅行",
+    "startDate": "2027-02-16",
+    "endDate": "2027-02-22",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "ac58fc53-d948-42a1-a137-f32293f319c0",
+    "title": "電話",
+    "startDate": "2027-02-17",
+    "endDate": "2027-02-17",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "ac359eef-7ece-48f4-98e0-385c871e9c94",
+    "title": "買い物",
+    "startDate": "2027-02-17",
+    "endDate": "2027-02-17",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "3b675c08-8163-411d-a13d-5e6636f444e0",
+    "title": "掃除",
+    "startDate": "2027-02-17",
+    "endDate": "2027-02-17",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "424748d5-9b9a-4606-aeab-42865899b8f6",
+    "title": "洗濯",
+    "startDate": "2027-02-17",
+    "endDate": "2027-02-17",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "4e190780-e6de-4f4a-9a90-1bf22632bda5",
+    "title": "夕食",
+    "startDate": "2027-02-17",
+    "endDate": "2027-02-17",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 0,
+    "deletedAt": 1801095615991
+   },
+   {
+    "id": "d0576e27-9944-4434-9845-e75484d55f23",
+    "title": "ピラティス",
+    "startDate": "2027-02-18",
+    "endDate": "2027-02-18",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": {
+     "freq": "weekly",
+     "interval": 1,
+     "weekdays": [],
+     "monthlyBy": "date",
+     "until": null,
+     "count": null
+    },
+    "exDates": [
+     "2027-02-18"
+    ],
+    "updatedAt": 0,
+    "deletedAt": null
+   },
+   {
+    "id": "6219ea23-37ca-45cb-88ae-b5865d6ff326",
+    "title": "会議",
+    "startDate": "2027-02-17",
+    "endDate": "2027-02-17",
+    "colorId": "initial-0",
+    "color": "#d50000",
+    "memo": "",
+    "repeat": null,
+    "exDates": [],
+    "updatedAt": 0,
+    "deletedAt": null
+   }
+  ]
+ }
+}

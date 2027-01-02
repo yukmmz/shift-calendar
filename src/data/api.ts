@@ -26,7 +26,8 @@ async function call<T>(method: string, path: string, body?: object): Promise<T> 
 type List = { tokens: ApiToken[] }
 export const listTokens = async () => (await call<List>('GET', 'tokens')).tokens
 /** token は全文。この返事でしか受け取れない */
-export const createToken = (name: string, write: boolean) => call<{ token: string; item: ApiToken }>('POST', 'tokens', { name, write })
+export const createToken = (name: string, all: boolean, write: boolean) =>
+  call<{ token: string; item: ApiToken }>('POST', 'tokens', { name, all, write })
 /** 全データの削除のとき。トークンを全部失効し、サーバーの控えも消す */
 export const revokeAll = () => call<List>('DELETE', 'tokens')
 /** 残りの一覧を返す */

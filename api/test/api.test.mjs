@@ -47,8 +47,8 @@ const idToken = async (uid, over = {}, key = pair.privateKey) => {
   const text = `${part({ alg: 'RS256', kid: 'k1' })}.${part({ iss: `https://securetoken.google.com/${PROJECT}`, aud: PROJECT, sub: uid, iat: now, auth_time: now, exp: now + 3600, ...over })}`
   return `${text}.${base64url(new Uint8Array(await crypto.subtle.sign(rsa.name, key, new TextEncoder().encode(text))))}`
 }
-const issue = async (uid, write = true) =>
-  (await call('/app/tokens', { method: 'POST', token: await idToken(uid), headers: { Origin: ORIGIN }, body: { name: 'Muse用', write } })).body
+const issue = async (uid, write = true, all) =>
+  (await call('/app/tokens', { method: 'POST', token: await idToken(uid), headers: { Origin: ORIGIN }, body: { name: 'Muse用', write, all } })).body
 /** アプリの画面と同じ道（本人としてログインした SDK）での読み書き */
 const appDay = (uid, date) => doc(rules.authenticatedContext(uid).firestore(), `users/${uid}/days/${date}`)
 const appSave = (uid, date, part) => setDoc(appDay(uid, date), { id: date, shiftIds: [], assigns: [], memo: '', updatedAt: Date.now(), deletedAt: null, ...part })
@@ -211,7 +211,7 @@ test('12. API とアプリの変更が、互いにすぐ見える', async () => 
 test('13. ログと保存場所にトークンの全文もメモも出ない', async () => {
   await put('2027-01-10', { shiftTypeId: 'day', note: 'ひみつのメモ' })
   await put('2027-02-30', { shiftTypeId: 'day' })
-  assert.ok(logs.some((l) => l.includes('"dates":"2027-01-10"') && l.includes('"status":200')))
+  assert.ok(logs.some((l) => l.includes('"dates":["2027-01-10"]') && l.includes('"status":200')))
   const text = logs.join('\n')
   for (const x of [token, 'stc_live', 'Bearer', 'ひみつ']) assert.ok(!text.includes(x), x)
   await rules.withSecurityRulesDisabled(async (c) => {
@@ -367,4 +367,143 @@ test('種別の一覧・ヘルスチェック・OpenAPI・無い道', async () =
   assert.deepEqual(code(await call('/api/v1/nope', { token })), [404, 'not_found'])
   assert.equal((await call('/')).status, 404)
   assert.equal((await call('/api/v1/shifts', { method: 'POST', token, body: {} })).status, 405)
+})
+
+/** 「全部」を選んだトークンと、予定の色・割り当てのボタン */
+const full = async () => {
+  const db = rules.authenticatedContext('alice').firestore()
+  for (const p of [preset('red', '仕事', 1, { color: '#d50000' }), preset('blue', '', 0, { color: '#039be5' }), preset('holiday', '祝日', 0), preset('old', '旧', 2, { deletedAt: 1 })])
+    await setDoc(doc(db, `users/alice/colorPresets/${p.id}`), p)
+  for (const p of [preset('a1', '早番', 0), preset('a2', '隠した', 1, { hidden: true })]) await setDoc(doc(db, `users/alice/assignPresets/${p.id}`), p)
+  const t = (await issue('alice', true, true)).token
+  const api = (method, path, body, headers) => call(`/api/v1/${path}`, { method, token: t, body, headers })
+  return { api, t, add: async (body) => (await api('POST', 'events', body)).body, on: async (from, to = from) => (await api('GET', `events?from=${from}&to=${to}`)).body }
+}
+const starts = (r) => r.occurrences.map((o) => o.startDate)
+const appEvent = async (id, uid = 'alice') => (await getDoc(doc(rules.authenticatedContext(uid).firestore(), `users/${uid}/events/${id}`))).data()
+
+test('権限: シフトだけのトークンでは予定と割り当てに届かない。見るだけのトークンでは変えられない', async () => {
+  for (const p of ['days?from=2027-01-01&to=2027-01-31', 'events?from=2027-01-01&to=2027-01-31', 'events/x', 'assignment-types', 'event-colors'])
+    assert.deepEqual(code(await call(`/api/v1/${p}`, { token })), [403, 'forbidden'], p)
+  assert.equal((await call('/api/v1/events', { method: 'POST', token, body: { title: 'x', startDate: '2027-01-01' } })).status, 403)
+  const { token: t, item } = await issue('alice', false, true)
+  assert.deepEqual(item.scopes, ['shifts:read', 'calendar:read'])
+  assert.equal((await call('/api/v1/events?from=2027-01-01&to=2027-01-31', { token: t })).status, 200)
+  for (const [method, path] of [['POST', 'events'], ['PATCH', 'events/x'], ['DELETE', 'events/x'], ['PUT', 'days/2027-01-01']])
+    assert.equal((await call(`/api/v1/${path}`, { method, token: t, ...(method === 'DELETE' ? {} : { body: {} }) })).status, 403, path)
+  assert.deepEqual((await issue('alice')).item.scopes, ['shifts:read', 'shifts:write'], '前の版の画面から発行したもの')
+})
+test('1日の割り当てとメモ: シフトの無い日も見え、送った欄だけが変わる', async () => {
+  const { api } = await full()
+  await appSave('alice', '2027-01-05', { memo: 'メモだけ' })
+  await appSave('alice', '2027-01-06', { shiftIds: ['day'], memo: 'm', assigns: [{ name: 'A', color: '#000000' }] })
+  await appSave('alice', '2027-01-07', {})
+  const { days } = (await api('GET', 'days?from=2027-01-01&to=2027-01-31')).body
+  assert.deepEqual(days.map((d) => [d.date, d.shift?.label ?? null, d.assignments.length, d.note]), [['2027-01-05', null, 0, 'メモだけ'], ['2027-01-06', '日勤', 1, 'm']])
+  assert.equal(days[1].version, days[1].shift.version)
+  const r = await api('PUT', 'days/2027-01-06', { assignments: [{ assignmentTypeId: 'a1' }, { label: '会議', color: '#112233' }], expectedVersion: days[1].version })
+  assert.deepEqual(r.body.assignments.map((a) => a.label), ['早番', '会議'])
+  const d = await appRead('alice', '2027-01-06')
+  assert.deepEqual([d.shiftIds, d.memo, d.assigns[1]], [['day'], 'm', { name: '会議', color: '#112233' }])
+  assert.deepEqual(code(await api('PUT', 'days/2027-01-06', { note: 'z', expectedVersion: days[1].version })), [409, 'conflict'])
+  const fresh = await api('PUT', 'days/2027-01-20', { note: 'n', expectedVersion: 0 })
+  assert.deepEqual([fresh.status, fresh.body.note], [200, 'n'])
+  assert.deepEqual((await api('GET', 'days?from=2027-01-20&to=2027-01-20')).body.days, [fresh.body])
+  assert.deepEqual(code(await api('PUT', 'days/2027-01-06', { assignments: [{ assignmentTypeId: 'a2' }] })), [422, 'assignment_type_not_found'])
+  for (const b of [{}, { assignments: 'x' }, { assignments: [null] }, { assignments: [{ label: 'x', color: 'red' }] }, { note: 1 }]) assert.equal((await api('PUT', 'days/2027-01-06', b)).status, 422)
+})
+test('予定: 追加・取得・変更・削除。アプリと同じ形で保存し、消すとゴミ箱へ', async () => {
+  const { api, add, on } = await full()
+  assert.deepEqual((await api('GET', 'event-colors')).body.eventColors.map((c) => c.id), ['blue', 'red'])
+  const e = await add({ title: ' 歯医者 ', startDate: '2027-01-12' })
+  assert.deepEqual([e.title, e.endDate, e.colorId, e.note, e.repeat], ['歯医者', '2027-01-12', 'blue', '', null])
+  const saved = await appEvent(e.id)
+  assert.deepEqual(Object.keys(saved).sort(), ['color', 'colorId', 'deletedAt', 'endDate', 'exDates', 'id', 'memo', 'repeat', 'startDate', 'title', 'updatedAt'])
+  assert.deepEqual((await api('GET', `events/${e.id}`)).body, e)
+  const c = (await api('PATCH', `events/${e.id}`, { startDate: '2027-01-13', colorId: 'red', note: 'x', expectedVersion: e.version })).body.events[0]
+  assert.deepEqual([c.id, c.title, c.startDate, c.endDate, c.colorLabel, c.note, c.createdAt], [e.id, '歯医者', '2027-01-13', '2027-01-13', '仕事', 'x', e.createdAt])
+  assert.deepEqual(code(await api('PATCH', `events/${e.id}`, { title: 'y', expectedVersion: e.version })), [409, 'conflict'])
+  assert.deepEqual(code(await api('DELETE', `events/${e.id}?expectedVersion=${e.version}`)), [409, 'conflict'])
+  assert.equal((await api('DELETE', `events/${e.id}`)).body.deleted, true)
+  assert.ok((await appEvent(e.id)).deletedAt > 0)
+  assert.equal((await api('DELETE', `events/${e.id}`)).body.deleted, false)
+  assert.equal((await api('GET', `events/${e.id}`)).status, 404)
+  assert.equal((await api('PATCH', `events/${e.id}`, { title: 'y' })).status, 404)
+  assert.deepEqual(starts(await on('2027-01-01', '2027-01-31')), [])
+})
+test('予定の一覧: 範囲にかかる複数日と、前から続く繰り返しも出る', async () => {
+  const { add, on } = await full()
+  await add({ title: '旅行', startDate: '2026-12-30', endDate: '2027-01-02' })
+  await add({ title: '毎週', startDate: '2026-11-02', repeat: { freq: 'weekly' } })
+  await add({ title: '昔', startDate: '2026-11-02' })
+  const r = await on('2027-01-01', '2027-01-12')
+  assert.deepEqual(r.occurrences.map((o) => [o.title, o.startDate]), [['旅行', '2026-12-30'], ['毎週', '2027-01-04'], ['毎週', '2027-01-11']])
+  assert.equal(r.events.length, 2)
+})
+test('繰り返しの予定: この日だけ・この日以降・すべて', async () => {
+  const { api, add, on } = await full()
+  const e = await add({ title: '会議', startDate: '2027-01-04', repeat: { freq: 'weekly', count: 5 } })
+  const all = () => on('2027-01-01', '2027-03-31')
+  assert.equal((await api('PATCH', `events/${e.id}`, { title: 'x' })).status, 422, '範囲を決めずには変えられない')
+  assert.equal((await api('DELETE', `events/${e.id}`)).status, 422)
+  assert.equal((await api('DELETE', `events/${e.id}?scope=this&occurrenceDate=2027-01-05`)).status, 422)
+  await api('DELETE', `events/${e.id}?scope=this&occurrenceDate=2027-01-11`)
+  assert.equal((await api('DELETE', `events/${e.id}?scope=this&occurrenceDate=2027-01-11`)).body.deleted, false)
+  assert.deepEqual(starts(await all()), ['2027-01-04', '2027-01-18', '2027-01-25', '2027-02-01'])
+  const one = (await api('PATCH', `events/${e.id}`, { startDate: '2027-01-19', scope: 'this', occurrenceDate: '2027-01-18' })).body.events
+  assert.equal(one.length, 2)
+  assert.deepEqual(starts(await all()), ['2027-01-04', '2027-01-19', '2027-01-25', '2027-02-01'])
+  await api('PATCH', `events/${e.id}`, { title: '新', scope: 'following', occurrenceDate: '2027-01-25' })
+  assert.deepEqual((await all()).occurrences.map((o) => o.title), ['会議', '会議', '新', '新'])
+  await api('PATCH', `events/${e.id}`, { title: '全', scope: 'all' })
+  assert.deepEqual((await all()).occurrences.map((o) => o.title), ['全', '会議', '新', '新'])
+  const next = (await all()).events.find((x) => x.title === '新').id
+  await api('DELETE', `events/${next}?scope=following&occurrenceDate=2027-02-01`)
+  await api('DELETE', `events/${e.id}?scope=all`)
+  assert.deepEqual(starts(await all()), ['2027-01-19', '2027-01-25'])
+})
+test('予定の追加は、同じ番号で送り直しても1件のまま。途中で変わったら読み直す', async () => {
+  const { api, on } = await full()
+  const body = { title: '歯医者', startDate: '2027-01-12' }
+  const a = await api('POST', 'events', body, { 'Idempotency-Key': 'k' })
+  assert.deepEqual((await api('POST', 'events', body, { 'Idempotency-Key': 'k' })).body, a.body)
+  assert.equal((await on('2027-01-12')).events.length, 1)
+  beforeCommit = async () => setDoc(doc(rules.authenticatedContext('alice').firestore(), `users/alice/events/${a.body.id}`), { ...(await appEvent(a.body.id)), memo: 'スマホで追加' })
+  const r = await api('PATCH', `events/${a.body.id}`, { title: '眼科' })
+  assert.deepEqual([r.body.events[0].title, r.body.events[0].note], ['眼科', 'スマホで追加'])
+})
+test('予定: 正しくない値は 422 で、何も保存しない。他人の予定には届かない', async () => {
+  const { api, on } = await full()
+  const ok = { title: 'x', startDate: '2027-01-12' }
+  const bad = [{}, { title: 'x' }, { ...ok, title: ' ' }, { ...ok, title: 1 }, { ...ok, startDate: '2027-02-30' }, { ...ok, startDate: '9999-01-01' }, { ...ok, endDate: '2027-01-11' }, { ...ok, endDate: '2029-01-11' }, { ...ok, note: 1 },
+    ...['x', [], { freq: 'hourly' }, { freq: 'daily', interval: 0 }, { freq: 'weekly', weekdays: [7] }, { freq: 'daily', until: '2027-01-01' }, { freq: 'daily', until: '2027-02-01', count: 3 }, { freq: 'daily', count: 1000 }].map((repeat) => ({ ...ok, repeat }))]
+  for (const b of bad) assert.equal((await api('POST', 'events', b)).status, 422, JSON.stringify(b))
+  for (const colorId of ['holiday', 'old', 'x']) assert.deepEqual(code(await api('POST', 'events', { ...ok, colorId })), [422, 'event_color_not_found'])
+  assert.deepEqual((await on('2027-01-01', '2027-12-31')).events, [])
+  const bob = (await issue('bob', true, true)).token
+  const e = (await call('/api/v1/events', { method: 'POST', token: bob, body: ok })).body
+  assert.equal(e.colorId, null, '色の設定が無くても作れる')
+  assert.ok(!('colorId' in (await appEvent(e.id, 'bob'))))
+  assert.equal((await api('GET', `events/${e.id}`)).status, 404)
+  assert.equal((await api('DELETE', `events/${e.id}`)).body.deleted, false)
+  assert.equal((await api('GET', 'events/..%2F..%2Fx')).status, 404)
+  assert.ok(!logs.join('').includes('歯医者'))
+})
+test('繰り返しの予定: 最後の回を後ろへ動かせる。最初の回を消した後に繰り返しをやめても消えない', async () => {
+  const { api, add, on } = await full()
+  const e = await add({ title: '会議', startDate: '2027-01-04', repeat: { freq: 'weekly', until: '2027-01-18' } })
+  assert.equal((await api('PATCH', `events/${e.id}`, { startDate: '2027-01-19', scope: 'this', occurrenceDate: '2027-01-18' })).status, 200)
+  assert.deepEqual(starts(await on('2027-01-01', '2027-01-31')), ['2027-01-04', '2027-01-11', '2027-01-19'])
+  await api('DELETE', `events/${e.id}?scope=this&occurrenceDate=2027-01-04`)
+  await api('PATCH', `events/${e.id}`, { repeat: null, scope: 'all' })
+  assert.deepEqual(starts(await on('2027-01-01', '2027-01-31')), ['2027-01-04', '2027-01-19'])
+  assert.equal((await api('PATCH', `events/${e.id}`, { title: ' ' })).status, 422)
+})
+test('遠い年は断る。1年を超える予定も、日付以外は変えられる', async () => {
+  const { api, add } = await full()
+  const e = await add({ title: '遠い', startDate: '2000-01-01', repeat: { freq: 'yearly', interval: 999, count: 999 } })
+  assert.equal((await api('GET', 'events?from=9999-01-01&to=9999-12-31')).status, 422)
+  assert.equal((await api('DELETE', `events/${e.id}?scope=this&occurrenceDate=9999-12-31`)).status, 422)
+  await setDoc(doc(rules.authenticatedContext('alice').firestore(), 'users/alice/events/long'), { ...(await appEvent(e.id)), id: 'long', repeat: null, startDate: '2027-01-01', endDate: '2029-01-01' })
+  assert.equal((await api('PATCH', 'events/long', { title: '長い' })).status, 200)
 })

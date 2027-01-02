@@ -190,5 +190,10 @@ nav [aria-pressed=true]{background:var(--acbg)}
 .issue{margin-top:14px}
 .issue label{display:flex;align-items:center;gap:10px;min-height:44px}
 .issue input[type=radio]{appearance:auto;-webkit-appearance:auto;flex:none;width:20px;height:20px;padding:0;border:0;margin:0;accent-color:var(--ac)}
+.issue fieldset{border:0;margin:10px 0 0;padding:0}
+.issue legend{padding:0;color:var(--sub);font-size:14px}
+.steps{margin-top:20px}
+.steps ol{margin:8px 0;padding-left:1.5em}
+.steps li{margin:6px 0}
 .token{display:block;padding:12px 14px;border-radius:12px;background:var(--tone);font-size:16px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .url{min-height:44px;color:var(--ac);overflow-wrap:anywhere;text-align:left}

@@ -1,45 +1,53 @@
 import { addDays, diffDays, fromNum, parts, toNum, weekday } from './date.ts'
 import type { CalEvent, DateStr, Repeat } from './types.ts'
 
-const nth = (d: number) => Math.floor((d - 1) / 7)
-
-/** 開始日の繰り返しとして、その日が回に当たるか（終わりの条件は見ない） */
-export function matches(start: DateStr, r: Repeat, day: DateStr): boolean {
-  const diff = diffDays(start, day)
-  if (diff < 0) return false
-  if (diff === 0) return true
-  const n = Math.max(1, r.interval)
-  const a = parts(start)
-  const b = parts(day)
-  if (r.freq === 'daily') return diff % n === 0
+/** 繰り返しの回の開始日（通し番号）を、begin 以降だけ古い順に出す。終わりの条件は見ない。開始日は必ず1回目に入る */
+function* days(start: DateStr, r: Repeat, begin: number, end: number): Generator<number> {
+  const s = toNum(start)
+  const step = Math.max(1, r.interval)
+  if (s >= begin && s <= end) yield s
+  const ok = (n: number) => n > s && n >= begin
+  if (r.freq === 'daily') {
+    for (let n = s + Math.max(0, Math.ceil((begin - s) / step)) * step; n <= end; n += step) if (ok(n)) yield n
+    return
+  }
+  const from = Math.max(s, begin)
   if (r.freq === 'weekly') {
-    const weeks = Math.floor((diff + weekday(start)) / 7)
-    const wds = r.weekdays.length ? r.weekdays : [weekday(start)]
-    return weeks % n === 0 && wds.includes(weekday(day))
+    const wds = r.weekdays.length ? [...r.weekdays].sort((a, b) => a - b) : [weekday(start)]
+    const sunday = s - weekday(start)
+    for (let w = sunday + Math.floor((from - sunday) / 7 / step) * step * 7; w <= end; w += step * 7)
+      for (const d of wds) if (ok(w + d) && w + d <= end) yield w + d
+    return
   }
-  if (r.freq === 'monthly') {
-    if (((b.y - a.y) * 12 + b.m - a.m) % n !== 0) return false
+  const a = parts(start)
+  const first = a.y * 12 + a.m - 1
+  const months = r.freq === 'monthly' ? step : step * 12
+  const b = parts(fromNum(from))
+  const day = (y: number, m: number, d: number) => Date.UTC(y, m, d) / 86_400_000
+  for (let k = first + Math.floor((b.y * 12 + b.m - 1 - first) / months) * months; ; k += months) {
+    const y = Math.floor(k / 12)
+    const m = k % 12
+    const top = day(y, m, 1)
+    if (top > end) return
+    const byDate = r.freq === 'yearly' || r.monthlyBy === 'date'
+    // 第n曜日は、その月で最初に来る同じ曜日から数える
+    const n = top + (byDate ? a.d - 1 : ((((weekday(start) - top - 4) % 7) + 7) % 7) + Math.floor((a.d - 1) / 7) * 7)
     // 31日など、その日が無い月は飛ばす
-    return r.monthlyBy === 'date' ? a.d === b.d : weekday(start) === weekday(day) && nth(a.d) === nth(b.d)
+    if (ok(n) && n <= end && n < day(y, m + 1, 1)) yield n
   }
-  return (b.y - a.y) % n === 0 && a.m === b.m && a.d === b.d
 }
 
 /** from〜to に開始日が入る回の、開始日の一覧（除外した日も含む） */
 function rawStarts(e: CalEvent, from: DateStr, to: DateStr): DateStr[] {
   const r = e.repeat
   if (!r) return e.startDate >= from && e.startDate <= to ? [e.startDate] : []
-  const end = r.until && r.until < to ? r.until : to
-  const s = toNum(e.startDate)
-  // 回数の指定があるときだけ、最初から数える
-  const begin = r.count ? s : Math.max(s, toNum(from))
+  const lo = toNum(from)
   const out: DateStr[] = []
   let c = 0
-  for (let n = begin; n <= toNum(end); n++) {
-    const d = fromNum(n)
-    if (!matches(e.startDate, r, d)) continue
+  // 回数の指定があるときだけ、最初から数える
+  for (const n of days(e.startDate, r, r.count ? toNum(e.startDate) : lo, toNum(r.until && r.until < to ? r.until : to))) {
     if (r.count && ++c > r.count) break
-    if (d >= from) out.push(d)
+    if (n >= lo) out.push(fromNum(n))
   }
   return out
 }
@@ -112,7 +120,8 @@ export function editEvent(old: CalEvent, edited: CalEvent, occ: DateStr, scope: 
       trash: [],
     }
   }
-  const exDates = old.exDates.map((d) => addDays(d, shift))
+  // 繰り返しをやめたら除いた日も捨てる。残すと、最初の回を除いていた予定が丸ごと見えなくなる
+  const exDates = repeat ? old.exDates.map((d) => addDays(d, shift)) : []
   const head = scope === 'following' ? cutBefore(old, occ) : null
   if (head) {
     // 回数の指定が変わっていなければ、残りの回数に直す

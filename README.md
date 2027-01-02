@@ -45,9 +45,9 @@ The ☰ menu has the how-to guide, colours, trash, backup, feedback and changelo
 
 ## API
 
-An optional REST API lets an assistant or script read and write your own shifts. It runs on Cloudflare Workers and works on the same data as the app.
+An optional REST API lets an assistant or script read and write your own calendar: shifts, assignments, day memos and events. It runs on Cloudflare Workers and works on the same data as the app.
 
-Create a token in the app: ☰ → **外部連携（API）** (external access). Choose read-only or read and write. The token is shown once, and you can revoke it there at any time.
+Create a token in the app: ☰ → **外部連携（API）** (external access). Choose what it can reach (shifts and memos only, or everything) and whether it can make changes. The same screen has a copyable prompt for your assistant. The token is shown once, and you can revoke it there at any time.
 
 ```bash
 API=https://<your-worker>.workers.dev/api/v1
@@ -60,11 +60,19 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"shiftTypeId":"initial-4","note":"memo"}' \
   "$API/shifts/2027-01-10"
+
+# needs a token that can reach everything
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Dentist","startDate":"2027-01-12"}' \
+  "$API/events"
 ```
 
 - The full definition is at `/api/v1/openapi.json`.
 - One shift per day. `version` comes from the last update time, so it grows with every change but is not consecutive.
 - `note` is the memo of the day. Deleting a shift keeps the memo and the assignments.
+- Changing or deleting a repeating event needs `scope` (`this`, `following` or `all`). Events deleted as a whole go to the trash for 30 days.
+- Shift buttons, assignment buttons and colours are read-only.
 - About 60 requests per minute per token. Each user can make up to 10,000 document reads and 2,000 writes per day through the API.
 - Send a descriptive `User-Agent`. Cloudflare blocks the default one of some libraries.
 - A change made on an offline phone can overwrite an API change to the same day when the phone reconnects.

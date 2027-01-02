@@ -2,7 +2,8 @@ import { base64url, fromBase64url, hmac, sha256 } from './bytes.ts'
 import type { Db, Doc, Env } from './firestore.ts'
 import { ApiError, invalid } from './http.ts'
 
-export type Scope = 'shifts:read' | 'shifts:write'
+/** calendar は、割り当て・シフトの無い日のメモ・予定 */
+export type Scope = 'shifts:read' | 'shifts:write' | 'calendar:read' | 'calendar:write'
 export interface Caller {
   uid: string
   scopes: Scope[]
@@ -142,6 +143,9 @@ export async function createToken(db: Db, env: Env, uid: string, body: Record<st
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   if (!name || name.length > MAX_NAME) throw invalid(`name must be 1 to ${MAX_NAME} characters`)
   if (typeof body.write !== 'boolean') throw invalid('write must be true or false')
+  // 省かれたら（v0.5.0 の画面）シフトとメモだけ
+  if (body.all !== undefined && typeof body.all !== 'boolean') throw invalid('all must be true or false')
+  const areas = body.all ? ['shifts', 'calendar'] : ['shifts']
   if ((await active(db, uid)).length >= MAX_TOKENS) throw invalid(`at most ${MAX_TOKENS} tokens`, { max: MAX_TOKENS })
   const random = base64url(crypto.getRandomValues(new Uint8Array(32)))
   const token = PREFIX + random + (await checkOf(env, random))
@@ -149,7 +153,7 @@ export async function createToken(db: Db, env: Env, uid: string, body: Record<st
     id: crypto.randomUUID(),
     uid,
     name,
-    scopes: body.write ? ['shifts:read', 'shifts:write'] : ['shifts:read'],
+    scopes: areas.flatMap((a) => (body.write ? [`${a}:read`, `${a}:write`] : [`${a}:read`])),
     createdAt: Date.now(),
     lastUsedAt: null,
     revokedAt: null,

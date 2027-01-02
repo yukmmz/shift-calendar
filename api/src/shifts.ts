@@ -1,26 +1,22 @@
-import { addDays, diffDays, isDate } from '../../src/logic/date.ts'
+import { addDays, isDate } from '../../src/logic/date.ts'
 import { emptyDay } from '../../src/logic/shift.ts'
-import type { DateStr, ShiftPreset } from '../../src/logic/types.ts'
+import type { Base, DateStr, DayRecord, ShiftPreset } from '../../src/logic/types.ts'
 import { sha256 } from './bytes.ts'
-import { Changed } from './firestore.ts'
+import { expectedOf, jst, noteOf, rangeOf, retry, versionOf } from './common.ts'
 import type { Db, Doc, Write } from './firestore.ts'
 import { ApiError, invalid } from './http.ts'
 
-const MAX_RANGE = 366
 const MAX_ITEMS = 62
-// TODO: [ASSUMPTION] メモの長さの上限（文字）。アプリの画面には上限が無い
-const MAX_NOTE = 2000
 const KEEP_MS = 24 * 3600_000
-// TODO: [ASSUMPTION] 変更がぶつかったときにやり直す回数、再送防止の番号の長さ、1回の掃除で消す数
-const TRIES = 4
+// TODO: [ASSUMPTION] 再送防止の番号の長さ、1回の掃除で消す数
 const MAX_KEY = 200
 const CLEAN = 400
 
-type Types = Map<string, ShiftPreset>
-const readTypes = async (db: Db, uid: string): Promise<Types> =>
+export type Types = Map<string, ShiftPreset>
+export const readTypes = async (db: Db, uid: string): Promise<Types> =>
   new Map((await db.query(`users/${uid}`, 'shiftPresets', [])).map((d) => [d.data.id as string, d.data as unknown as ShiftPreset]))
 /** 画面のシフトのボタンに出ているもの */
-const usable = (p: ShiftPreset | undefined) => !!p && p.deletedAt === null && !p.hidden && !!p.name
+export const usable = (p: (Base & { hidden: boolean; name: string }) | undefined) => !!p && p.deletedAt === null && !p.hidden && !!p.name
 
 export async function shiftTypes(db: Db, uid: string) {
   const list = [...(await readTypes(db, uid)).values()].filter((p) => p.deletedAt === null).sort((a, b) => a.order - b.order)
@@ -35,16 +31,8 @@ export async function shiftTypes(db: Db, uid: string) {
   }))
 }
 
-/** 日本時間の RFC 3339（秒まで） */
-const jst = (t: string) => `${new Date(Date.parse(t) + 9 * 3600_000).toISOString().slice(0, 19)}+09:00`
-/** Firestore の更新時刻をマイクロ秒の整数にする。古い版のアプリや圏外からの書き込みでも必ず増える */
-export const versionOf = (updateTime: string) => {
-  const [, sec, frac = ''] = /^(.+?)(?:\.(\d+))?Z$/.exec(updateTime)!
-  return Date.parse(`${sec}Z`) * 1000 + Number(frac.padEnd(6, '0').slice(0, 6))
-}
-
 /** シフトが無い日（メモや割り当てだけの日を含む）は null */
-function shiftOf(d: Doc | undefined, types: Types) {
+export function shiftOf(d: Doc | undefined, types: Types) {
   const type = types.get((d?.data.shiftIds as string[] | undefined)?.[0] ?? '')
   if (!d || !type) return null
   const date = d.data.id as DateStr
@@ -65,20 +53,15 @@ function shiftOf(d: Doc | undefined, types: Types) {
   }
 }
 
-export async function shiftsIn(db: Db, uid: string, q: URLSearchParams) {
-  const from = q.get('from')
-  const to = q.get('to')
-  for (const [k, v] of [['from', from], ['to', to]]) if (!isDate(v)) throw invalid(`${k} must be a valid YYYY-MM-DD date`, { field: k })
-  const n = diffDays(from!, to!) + 1
-  if (n < 1) throw invalid('from must not be after to')
-  if (n > MAX_RANGE) throw invalid(`the range must be ${MAX_RANGE} days or less`)
-  const [types, days] = await Promise.all([
-    readTypes(db, uid),
-    db.query(`users/${uid}`, 'days', [
-      ['id', 'GREATER_THAN_OR_EQUAL', from],
-      ['id', 'LESS_THAN_OR_EQUAL', to],
-    ]),
+export const daysIn = (db: Db, uid: string, from: DateStr, to: DateStr) =>
+  db.query(`users/${uid}`, 'days', [
+    ['id', 'GREATER_THAN_OR_EQUAL', from],
+    ['id', 'LESS_THAN_OR_EQUAL', to],
   ])
+
+export async function shiftsIn(db: Db, uid: string, q: URLSearchParams) {
+  const { from, to } = rangeOf(q)
+  const [types, days] = await Promise.all([readTypes(db, uid), daysIn(db, uid, from, to)])
   const shifts = days.flatMap((d) => shiftOf(d, types) ?? []).sort((a, b) => (a.date < b.date ? -1 : 1))
   return { from, to, shifts }
 }
@@ -99,28 +82,19 @@ function parseItem(x: unknown, index: number, types: Types, problems: Problem[])
   if (!isDate(o.date)) bad('date must be a valid YYYY-MM-DD date')
   if (typeof o.shiftTypeId !== 'string' || !o.shiftTypeId) bad('shiftTypeId is required')
   else if (!usable(types.get(o.shiftTypeId))) bad('shiftTypeId does not exist or is not active', 'shift_type_not_found')
-  const note = o.note === null ? '' : o.note
-  if (note !== undefined && (typeof note !== 'string' || note.length > MAX_NOTE)) bad(`note must be a string of ${MAX_NOTE} characters or less, or null`)
-  const expected = o.expectedVersion === null ? 0 : o.expectedVersion
-  if (expected !== undefined && !(Number.isSafeInteger(expected) && (expected as number) >= 0)) bad('expectedVersion must be an integer of 0 or more, or null')
-  return { date: o.date as string, shiftTypeId: o.shiftTypeId as string, note: note as string | undefined, expected: expected as number | undefined }
-}
-
-/** 読んだ後に別の変更が入ったら、読み直してやり直す */
-async function retry<T>(fn: () => Promise<T>): Promise<T> {
-  for (let i = 1; ; i++) {
+  const safe = <T>(fn: () => T): T | undefined => {
     try {
-      return await fn()
+      return fn()
     } catch (e) {
-      if (!(e instanceof Changed)) throw e
-      if (i === TRIES) throw new ApiError(409, 'conflict', 'the calendar is being changed, try again')
+      bad((e as Error).message)
     }
   }
+  return { date: o.date as string, shiftTypeId: o.shiftTypeId as string, note: safe(() => noteOf(o.note)), expected: safe(() => expectedOf(o.expectedVersion)) }
 }
 
-const dayPath = (uid: string, date: DateStr) => `users/${uid}/days/${date}`
-/** 決めた欄だけを書き、割り当てなどは触らない。読んだ時から変わっていたら書かない */
-const dayWrite = (path: string, old: Doc | undefined, date: DateStr, part: { shiftIds: string[]; memo?: string }): Write => {
+export const dayPath = (uid: string, date: DateStr) => `users/${uid}/days/${date}`
+/** 決めた欄だけを書き、ほかは触らない。読んだ時から変わっていたら書かない */
+export const dayWrite = (path: string, old: Doc | undefined, date: DateStr, part: Partial<Pick<DayRecord, 'shiftIds' | 'assigns' | 'memo'>>): Write => {
   const change = { ...part, updatedAt: Date.now(), deletedAt: null }
   return old
     ? { path, data: change, only: Object.keys(change), when: { updateTime: old.updateTime } }

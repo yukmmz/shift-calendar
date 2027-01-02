@@ -307,3 +307,18 @@ test('まとめて入れる: 画素から帯を見つけ、文字の形で比べ
   assert.ok(likeness(at(2, 3), like) > 0.95 && likeness(at(0, 6), like) < 0.6)
   assert.deepEqual(findMarks({ width: W, height: H, data: new Uint8ClampedArray(W * H * 4) }), [])
 })
+
+test('繰り返しの回: 始まりから離れた範囲でも、飛ばす月・第n曜日・回数が正しい', () => {
+  const at = (startDate, repeat, from, to) =>
+    occurrences([ev({ startDate, endDate: startDate, repeat: { freq: 'monthly', interval: 1, weekdays: [], monthlyBy: 'date', until: null, count: null, ...repeat } })], from, to).map((o) => o.start)
+  assert.deepEqual(at('2026-10-31', {}, '2027-01-01', '2027-05-31'), ['2027-01-31', '2027-03-31', '2027-05-31'])
+  assert.deepEqual(at('2026-09-29', { monthlyBy: 'weekday' }, '2027-02-01', '2027-04-30'), ['2027-03-30'])
+  assert.deepEqual(at('2024-02-29', { freq: 'yearly' }, '2025-01-01', '2030-12-31'), ['2028-02-29'])
+  assert.deepEqual(at('2026-11-04', { freq: 'weekly', interval: 2, weekdays: [5, 1] }, '2027-01-01', '2027-01-31'), ['2027-01-01', '2027-01-11', '2027-01-15', '2027-01-25', '2027-01-29'])
+  assert.deepEqual(at('2026-12-30', { freq: 'daily', interval: 3, count: 3 }, '2027-01-01', '2027-01-31'), ['2027-01-02', '2027-01-05'])
+})
+test('最初の回を除いた予定の繰り返しをやめても、見えなくならない', () => {
+  const e = ev({ startDate: '2027-01-04', endDate: '2027-01-04', exDates: ['2027-01-04'], repeat: { freq: 'weekly', interval: 1, weekdays: [], monthlyBy: 'date', until: null, count: null } })
+  const c = editEvent(e, { ...e, startDate: '2027-01-11', endDate: '2027-01-11', repeat: null }, '2027-01-11', 'all', 'n')
+  assert.deepEqual(occurrences(c.save, '2027-01-01', '2027-01-31').map((o) => o.start), ['2027-01-04'])
+})

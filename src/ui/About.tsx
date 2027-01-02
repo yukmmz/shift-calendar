@@ -51,6 +51,7 @@ const HOW: [string, string][] = [
   ['シフトの「まとめて入れる」', '月のスクショか、外部 AI（ChatGPT、Gemini、Claude など）の答えから、1か月分を一度に入れる'],
   ['割り当て', '1日に何個でも入れられる。メモも書ける'],
   ['歯車マーク', 'シフトや割り当てのボタンを作る・直す'],
+  ...(API_URL ? [['メニューの「外部連携（API）」', 'AI のアシスタントなどに、カレンダーを見せたり変えてもらったりする。手順はその画面にある'] as [string, string]] : []),
 ]
 export const HowSheet = ({ onClose }: { onClose: () => void }) => (
   <Sheet title={<b>使い方</b>} onClose={onClose}>

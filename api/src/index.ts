@@ -1,5 +1,7 @@
 import { authenticate, createToken, listTokens, need, recordUse, revokeTokens, signedIn } from './auth.ts'
-import type { Caller } from './auth.ts'
+import type { Caller, Scope } from './auth.ts'
+import { assignmentTypes, listDays, putDay } from './days.ts'
+import { createEvent, deleteEvent, eventColors, getEvent, listEvents, patchEvent } from './events.ts'
 import { Db } from './firestore.ts'
 import type { Env } from './firestore.ts'
 import { ApiError, errorJson, invalid, json, readBody } from './http.ts'
@@ -23,6 +25,58 @@ const allow = (method: string, ...list: string[]) => {
   if (!list.includes(method)) throw new ApiError(405, 'method_not_allowed', `use ${list.join(' or ')}`)
 }
 
+/** 1つの操作に渡すもの。arg は道の中の日付か予定の id */
+interface Call {
+  db: Db
+  caller: Caller
+  arg: string
+  query: URLSearchParams
+  key: string | null
+  body: () => Promise<Record<string, unknown>>
+}
+type Route = [path: RegExp, label: string, methods: Record<string, [scope: Scope | null, run: (c: Call) => Promise<unknown>]>]
+
+const ROUTES: Route[] = [
+  [/^me$/, 'me', { GET: [null, async ({ caller }) => ({ user: { id: caller.uid, timezone: 'Asia/Tokyo', scopes: caller.scopes } })] }],
+  [/^shift-types$/, 'shift-types', { GET: ['shifts:read', async ({ db, caller }) => ({ shiftTypes: await shiftTypes(db, caller.uid) })] }],
+  [/^shifts$/, 'shifts', { GET: ['shifts:read', ({ db, caller, query }) => shiftsIn(db, caller.uid, query)] }],
+  [/^shifts\/batch$/, 'shifts/batch', { PUT: ['shifts:write', async ({ db, caller, key, body }) => putBatch(db, caller.uid, caller.tokenId, key, await body())] }],
+  [
+    /^shifts\/([^/]+)$/,
+    'shifts/{date}',
+    {
+      PUT: ['shifts:write', async ({ db, caller, arg, body }) => putShift(db, caller.uid, arg, await body())],
+      DELETE: ['shifts:write', ({ db, caller, arg }) => deleteShift(db, caller.uid, arg)],
+    },
+  ],
+  [/^assignment-types$/, 'assignment-types', { GET: ['calendar:read', async ({ db, caller }) => ({ assignmentTypes: await assignmentTypes(db, caller.uid) })] }],
+  [/^days$/, 'days', { GET: ['calendar:read', ({ db, caller, query }) => listDays(db, caller.uid, query)] }],
+  [/^days\/([^/]+)$/, 'days/{date}', { PUT: ['calendar:write', async ({ db, caller, arg, body }) => putDay(db, caller.uid, arg, await body())] }],
+  [/^event-colors$/, 'event-colors', { GET: ['calendar:read', async ({ db, caller }) => ({ eventColors: await eventColors(db, caller.uid) })] }],
+  [
+    /^events$/,
+    'events',
+    {
+      GET: ['calendar:read', ({ db, caller, query }) => listEvents(db, caller.uid, query)],
+      POST: ['calendar:write', async ({ db, caller, key, body }) => createEvent(db, caller.uid, caller.tokenId, key, await body())],
+    },
+  ],
+  // TODO: [ASSUMPTION] id の長さの上限。アプリの id は36文字
+  [
+    /^events\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})$/,
+    'events/{id}',
+    {
+      GET: ['calendar:read', ({ db, caller, arg }) => getEvent(db, caller.uid, arg)],
+      PATCH: ['calendar:write', async ({ db, caller, arg, body }) => patchEvent(db, caller.uid, arg, await body())],
+      DELETE: ['calendar:write', ({ db, caller, arg, query }) => deleteEvent(db, caller.uid, arg, query)],
+    },
+  ],
+]
+
+/** 監査ログに残す対象の日付 */
+const datesOf = (arg: string, query: URLSearchParams, sent: Record<string, unknown>) =>
+  Array.isArray(sent.items) ? sent.items.slice(0, 62).map((i) => logged(i?.date)) : [arg, query.get('from'), query.get('to'), query.get('occurrenceDate'), sent.startDate, sent.occurrenceDate].filter(isDate)
+
 /** 連携側が呼ぶ API。/api/v1/ の後ろを path で受け取る */
 async function v1(req: Request, url: URL, path: string, env: Env, ctx: Context): Promise<Response> {
   const { method } = req
@@ -34,36 +88,22 @@ async function v1(req: Request, url: URL, path: string, env: Env, ctx: Context):
     allow(method, 'GET')
     return json(openapi(url.origin))
   }
-  const date = /^shifts\/([^/]+)$/.exec(path)?.[1]
-  const batch = date === 'batch'
-  if (!['me', 'shift-types', 'shifts'].includes(path) && !date) throw notFound()
-  allow(method, ...(batch ? ['PUT'] : date ? ['PUT', 'DELETE'] : ['GET']))
+  const route = ROUTES.find(([re]) => re.test(path))
+  if (!route) throw notFound()
+  const [re, label, methods] = route
+  allow(method, ...Object.keys(methods))
+  const [scope, run] = methods[method]
 
   const db = new Db(env)
+  const query = url.searchParams
+  const arg = re.exec(path)![1] ?? ''
   let caller: Caller | undefined
-  let dates: unknown = date && !batch ? logged(date) : undefined
+  let sent: Record<string, unknown> = {}
   let status = 500
   try {
     caller = await authenticate(req, env, db)
-    const { uid } = caller
-    let body: unknown
-    if (path === 'me') body = { user: { id: uid, timezone: 'Asia/Tokyo', scopes: caller.scopes } }
-    else if (method === 'GET') {
-      need(caller, 'shifts:read')
-      if (path === 'shifts') dates = ['from', 'to'].map((k) => logged(url.searchParams.get(k)))
-      body = path === 'shifts' ? await shiftsIn(db, uid, url.searchParams) : { shiftTypes: await shiftTypes(db, uid) }
-    } else {
-      need(caller, 'shifts:write')
-      if (method === 'DELETE') body = await deleteShift(db, uid, date!)
-      else {
-        const sent = await readBody(req)
-        if (batch) {
-          const items = Array.isArray(sent.items) ? sent.items : []
-          dates = items.slice(0, 62).map((i) => logged(i?.date))
-          body = await putBatch(db, uid, caller.tokenId, req.headers.get('Idempotency-Key'), sent)
-        } else body = await putShift(db, uid, date!, sent)
-      }
-    }
+    if (scope) need(caller, scope)
+    const body = await run({ db, caller, arg, query, key: req.headers.get('Idempotency-Key'), body: async () => (sent = await readBody(req)) })
     status = 200
     return json(body)
   } catch (e) {
@@ -71,8 +111,8 @@ async function v1(req: Request, url: URL, path: string, env: Env, ctx: Context):
     status = err.status
     return errorJson(err)
   } finally {
-    // 監査ログ。メモの本文とトークンは書かない
-    console.log(JSON.stringify({ at: new Date().toISOString(), tokenId: caller?.tokenId ?? null, method, path: date && !batch ? 'shifts/{date}' : path, dates, status }))
+    // 監査ログ。タイトル・メモの本文・トークンは書かない
+    console.log(JSON.stringify({ at: new Date().toISOString(), tokenId: caller?.tokenId ?? null, method, path: label, dates: datesOf(arg, query, sent), status }))
     if (caller) ctx.waitUntil(recordUse(caller, db).catch((e: Error) => console.error(JSON.stringify({ error: `use: ${e.message}` }))))
   }
 }
