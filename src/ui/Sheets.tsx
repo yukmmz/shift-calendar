@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { API_URL } from '../data/api.ts'
 import type { Kind, Store } from '../data/core.ts'
 import { exportText, parseBackup } from '../logic/backup.ts'
 import type { Backup } from '../logic/backup.ts'
@@ -12,6 +13,7 @@ import { move } from '../logic/shift.ts'
 import { alive, KEEP_DAYS, trashed } from '../logic/trash.ts'
 import type { AllData, AssignPreset, Base, ColorPreset, DateStr, ShiftPreset } from '../logic/types.ts'
 import { FeedbackPage, hasNews, HistorySheet, HowSheet, ShareSheet, version, WipeSheet } from './About.tsx'
+import { ApiSheet } from './Api.tsx'
 import { InstallGuide, isIos } from './InstallGuide.tsx'
 import { paint, Sheet, useDraft, useEscape } from './parts.tsx'
 
@@ -280,12 +282,13 @@ function PresetRow({ p, isColor, first, last, onPatch, onMove, onTrash }: RowPro
   )
 }
 
-type Page = 'colors' | 'trash' | 'backup' | 'how' | 'install' | 'share' | 'feedback' | 'history' | 'wipe'
+type Page = 'colors' | 'trash' | 'backup' | 'how' | 'install' | 'share' | 'feedback' | 'history' | 'wipe' | 'api'
 const MENU: [Page, string][][] = [
   [
     ['colors', '予定と祝日の色'],
     ['trash', 'ゴミ箱'],
     ['backup', 'バックアップと復元'],
+    ...(API_URL ? [['api', '外部連携（API）'] as [Page, string]] : []),
   ],
   [
     ['how', '使い方'],
@@ -349,6 +352,7 @@ export function MenuSheet({ data, store, synced, onWipe, onLeave, onClose }: Men
       </Sheet>
     )
   }
+  if (page === 'api') return <ApiSheet onClose={onClose} />
   if (page === 'feedback') return <FeedbackPage onClose={onClose} />
   if (page === 'history') return <HistorySheet onClose={onClose} />
   if (page === 'how') return <HowSheet onClose={onClose} />

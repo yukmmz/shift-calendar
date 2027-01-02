@@ -1,0 +1,25 @@
+{
+  "$schema": "https://www.unpkg.com/wrangler/config-schema.json",
+  "name": "shift-calendar",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // 呼び出しの自動記録はヘッダーを含むので切る。残すのは index.ts が書く監査ログだけ
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "vars": {
+    "PROJECT_ID": "shift-calendar-tap",
+    // トークンの発行・一覧・失効を呼べる画面。カンマ区切り
+    "APP_ORIGINS": "https://shift-calendar-tap.web.app"
+  },
+  // 1分あたりの回数。Cloudflare の拠点ごとに数える、おおよその上限
+  // TODO: [ASSUMPTION] IP_LIMIT の120回は、トークンの上限60回の2倍とした
+  "ratelimits": [
+    { "name": "TOKEN_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+    { "name": "IP_LIMIT", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // 期限の切れた再送防止の控えを毎日消す
+  // TODO: [ASSUMPTION] 時刻は、利用の少ない日本時間の午前3時
+  "triggers": { "crons": ["0 18 * * *"] }
+  // 秘密の値 SERVICE_ACCOUNT と TOKEN_KEY は `wrangler secret put` で入れる。ここには書かない
+}

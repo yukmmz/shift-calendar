@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { version } from '../../package.json'
+import { API_URL, revokeAll } from '../data/api.ts'
 import { MAX_FILES, prepare, sendFile, sendText } from '../data/feedback.ts'
 import { CHANGELOG } from '../logic/changelog.ts'
 import { Sheet } from './parts.tsx'
@@ -101,7 +102,7 @@ export function WipeSheet({ synced, onBackup, onWipe, onClose }: WipeProps) {
   return (
     <Sheet title={<b>全データの削除</b>} onClose={onClose}>
       <p>
-        予定、シフト、割り当て、メモ、ボタンと色の設定を、<b>すべて消します</b>。ゴミ箱にも残らず、元に戻せません。
+        予定、シフト、割り当て、メモ、ボタンと色の設定を、<b>すべて消します</b>。{API_URL && '外部連携のトークンも使えなくなります。'}ゴミ箱にも残らず、元に戻せません。
       </p>
       <p>先にバックアップを保存しておくと、後で復元できます。</p>
       {!synced && <p className="err">圏外です。つながってから削除できます。</p>}
@@ -120,6 +121,11 @@ export function WipeSheet({ synced, onBackup, onWipe, onClose }: WipeProps) {
             if (!confirm('本当にすべてのデータを削除しますか？ 元に戻せません。')) return
             onWipe()
             setNote('すべて削除しました。')
+            if (API_URL) {
+              revokeAll().catch(() =>
+                setNote('データは削除しました。外部連携のトークンだけ失効できませんでした。メニューの「外部連携（API）」から失効してください。'),
+              )
+            }
           }}
         >
           すべて削除する

@@ -1,13 +1,15 @@
 {
   "name": "shift-calendar",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "node --test tests/*.test.mjs",
     "test:rules": "npx firebase-tools@16 emulators:exec --only firestore --project demo-shift-calendar \"node --test rules-tests/*.test.mjs\"",
+    "test:api": "npx firebase-tools@16 emulators:exec --only firestore --project demo-shift-calendar \"node --test api/test/*.test.mjs\"",
+    "deploy:api": "npx wrangler@4 deploy -c api/wrangler.jsonc",
     "preview": "vite preview"
   },
   "dependencies": {

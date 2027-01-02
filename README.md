@@ -9,6 +9,7 @@ A mobile calendar for shift workers. Tap once per day to enter a month of shifts
 - [Features](#features)
 - [Usage](#usage)
 - [Your data](#your-data)
+- [API](#api)
 - [Running locally](#running-locally)
 - [Deploying your own copy](#deploying-your-own-copy)
 - [Project structure](#project-structure)
@@ -40,7 +41,33 @@ The ☰ menu has the how-to guide, colours, trash, backup, feedback and changelo
 - Security rules let only the signed-in owner read and write their data. It is not end-to-end encrypted, so the administrator can technically see it. Do not enter confidential information such as patient names.
 - Screenshots you import are read on your device and are not uploaded by the app. If you choose the external AI method, you give the screenshot to that AI yourself.
 - Feedback is sent to the developer only when you press Send, with the app version, the language and any photos or videos you attach.
-- To delete everything: ☰ → **全データの削除** (delete all data).
+- To delete everything: ☰ → **全データの削除** (delete all data). This also revokes your API tokens.
+
+## API
+
+An optional REST API lets an assistant or script read and write your own shifts. It runs on Cloudflare Workers and works on the same data as the app.
+
+Create a token in the app: ☰ → **外部連携（API）** (external access). Choose read-only or read and write. The token is shown once, and you can revoke it there at any time.
+
+```bash
+API=https://<your-worker>.workers.dev/api/v1
+TOKEN=stc_live_xxxxxxxx
+
+curl -H "Authorization: Bearer $TOKEN" \
+  "$API/shifts?from=2027-01-01&to=2027-01-31"
+
+curl -X PUT -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"shiftTypeId":"initial-4","note":"memo"}' \
+  "$API/shifts/2027-01-10"
+```
+
+- The full definition is at `/api/v1/openapi.json`.
+- One shift per day. `version` comes from the last update time, so it grows with every change but is not consecutive.
+- `note` is the memo of the day. Deleting a shift keeps the memo and the assignments.
+- About 60 requests per minute per token. Each user can make up to 10,000 document reads and 2,000 writes per day through the API.
+- Send a descriptive `User-Agent`. Cloudflare blocks the default one of some libraries.
+- A change made on an offline phone can overwrite an API change to the same day when the phone reconnects.
 
 ## Running locally
 
@@ -56,6 +83,8 @@ Add `?demo` to the URL to try the app without signing in. Nothing is saved in de
 npm test
 # security rules tests (needs Java)
 npm run test:rules
+# API tests (needs Java)
+npm run test:api
 npm run build
 ```
 
@@ -75,6 +104,16 @@ npx firebase-tools@16 deploy \
   --project <your-project-id>
 ```
 
+To add the API, set `PROJECT_ID` and `APP_ORIGINS` in `api/wrangler.jsonc`. Create a service account with the Cloud Datastore User role, then store its JSON key as a Cloudflare secret and deploy. The key can read and write the data of all users, so never commit it. Set `VITE_API_URL` in `.env.local` to the Worker's address and deploy the app again.
+
+```bash
+npx wrangler@4 secret put SERVICE_ACCOUNT \
+  -c api/wrangler.jsonc < key.json
+openssl rand -hex 32 | npx wrangler@4 secret put \
+  TOKEN_KEY -c api/wrangler.jsonc
+npm run deploy:api
+```
+
 The link and QR code in the share window point to the original app. Change `APP_URL` in `src/ui/About.tsx` and `public/qr.svg`.
 
 ## Project structure
@@ -84,6 +123,7 @@ src/
 ├── logic/    # Pure functions: dates, repeats, holidays, backup, screenshot reading
 ├── data/     # Firebase, offline store, feedback
 └── ui/       # React components
+api/          # REST API (Cloudflare Workers) and its tests
 tests/        # Logic tests and backup files from every version
 rules-tests/  # Firestore security rules tests
 ```

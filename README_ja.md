@@ -9,6 +9,7 @@
 - [機能](#機能)
 - [使い方](#使い方)
 - [データの扱い](#データの扱い)
+- [API](#api)
 - [ローカルで動かす](#ローカルで動かす)
 - [自分用に公開する](#自分用に公開する)
 - [フォルダ構成](#フォルダ構成)
@@ -40,7 +41,33 @@
 - セキュリティルールで、ログインした本人だけが自分のデータを読み書きできる。ただし暗号化はしていないので、管理者は仕組み上見ることができる。患者さんの名前など、仕事上の秘密は書かないこと。
 - 取り込むスクショは端末の中で読み取り、アプリからは送信しない。外部 AI を使う方法では、スクショを利用者が自分でその AI に渡す。
 - フィードバックは「送信」を押したときだけ開発者に届く。アプリのバージョンと言語、付けた画像・動画も一緒に送る。
-- 全部消すときは ☰ →「**全データの削除**」。
+- 全部消すときは ☰ →「**全データの削除**」。API のトークンも失効する。
+
+## API
+
+AI のアシスタントやスクリプトから、自分のシフトを読み書きできる REST API（使わなくてもよい）。Cloudflare Workers で動き、アプリと同じデータを扱う。
+
+トークンはアプリの ☰ →「**外部連携（API）**」で発行する。読み取りだけか、読み取りと変更かを選べる。全文が出るのは発行したときの1回だけで、失効はいつでもできる。
+
+```bash
+API=https://<Worker の名前>.workers.dev/api/v1
+TOKEN=stc_live_xxxxxxxx
+
+curl -H "Authorization: Bearer $TOKEN" \
+  "$API/shifts?from=2027-01-01&to=2027-01-31"
+
+curl -X PUT -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"shiftTypeId":"initial-4","note":"メモ"}' \
+  "$API/shifts/2027-01-10"
+```
+
+- 全部の定義は `/api/v1/openapi.json` にある。
+- シフトは1日1件。`version` は最後に変わった時刻から作るので、変更のたびに増えるが連番ではない。
+- `note` はその日のメモ欄。シフトを消しても、メモと割り当ては残る。
+- 上限は、1つのトークンで1分に約60回、1人で1日に読み取り1万件・書き込み2千件。
+- 内容の分かる `User-Agent` を付ける。ライブラリの既定のものは、Cloudflare に止められることがある。
+- 圏外のスマホで同じ日を変えていると、つながったときに API の変更を上書きすることがある。
 
 ## ローカルで動かす
 
@@ -56,6 +83,8 @@ URL に `?demo` を付けると、ログインせずに試せる。デモでは�
 npm test
 # セキュリティルールのテスト（Java が必要）
 npm run test:rules
+# API のテスト（Java が必要）
+npm run test:api
 npm run build
 ```
 
@@ -75,6 +104,16 @@ npx firebase-tools@16 deploy \
   --project <プロジェクト ID>
 ```
 
+API も使うときは、`api/wrangler.jsonc` の `PROJECT_ID` と `APP_ORIGINS` を変える。「Cloud Datastore ユーザー」の役割を持つサービスアカウントを作り、その JSON の鍵を Cloudflare の secret に入れて公開する。この鍵は全利用者のデータを読み書きできるので、絶対にコミットしない。最後に `.env.local` の `VITE_API_URL` に Worker の場所を書き、アプリを公開し直す。
+
+```bash
+npx wrangler@4 secret put SERVICE_ACCOUNT \
+  -c api/wrangler.jsonc < key.json
+openssl rand -hex 32 | npx wrangler@4 secret put \
+  TOKEN_KEY -c api/wrangler.jsonc
+npm run deploy:api
+```
+
 共有の画面のリンクと QR コードは元のアプリを指している。`src/ui/About.tsx` の `APP_URL` と `public/qr.svg` を変える。
 
 ## フォルダ構成
@@ -84,6 +123,7 @@ src/
 ├── logic/    # 計算: 日付、繰り返し、祝日、バックアップ、スクショの読み取り
 ├── data/     # Firebase、圏外でも使える保存、フィードバック
 └── ui/       # React の画面
+api/          # REST API（Cloudflare Workers）とそのテスト
 tests/        # 計算のテストと、各版のバックアップファイル
 rules-tests/  # Firestore のセキュリティルールのテスト
 ```
